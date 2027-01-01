@@ -202,6 +202,57 @@ export function createRenderer(canvas) {
     ctx.restore();
   }
 
+  function drawRewardFx(state) {
+    const fx = state.rewardFx;
+    if (!fx) return;
+    const age = state.time - fx.started;
+    if (age < 0 || age > fx.duration) return;
+    const progress = age / fx.duration;
+    const fade = Math.sin(Math.min(1, progress) * Math.PI);
+    const gold = fx.type !== 'red';
+    const rgb = gold ? '255,190,40' : '255,45,65';
+    ctx.save();
+    // Screen-edge halo flash.
+    const edge = ctx.createRadialGradient(640, 360, 250, 640, 360, 760);
+    edge.addColorStop(0, `rgba(${rgb},0)`);
+    edge.addColorStop(0.72, `rgba(${rgb},${0.10 * fade})`);
+    edge.addColorStop(1, `rgba(${rgb},${0.55 * fade})`);
+    ctx.fillStyle = edge;
+    ctx.fillRect(0, 0, FIELD.width, FIELD.height);
+    // Expanding reward rings from the house (gold) or screen centre (red).
+    const cx = fx.type === 'gold' ? HOUSE.x : 640;
+    const cy = fx.type === 'gold' ? HOUSE.y : 360;
+    for (let i = 0; i < 3; i += 1) {
+      const ringProgress = Math.max(0, progress - i * 0.14);
+      if (ringProgress <= 0) continue;
+      ctx.globalAlpha = Math.max(0, (1 - ringProgress) * fade);
+      ctx.strokeStyle = gold ? '#ffd34d' : '#ff4658';
+      ctx.lineWidth = 10 - i * 2;
+      ctx.shadowColor = gold ? '#ffbe28' : '#ff2d41';
+      ctx.shadowBlur = 28;
+      ctx.beginPath();
+      ctx.arc(cx, cy, 45 + ringProgress * 430, 0, 6.29);
+      ctx.stroke();
+    }
+    ctx.globalAlpha = 1;
+    ctx.shadowBlur = 0;
+    if (fx.type === 'gold') {
+      text('🎯 ON THE BUTTON!', 640, 132, 34, '#ffd34d', 'center', 900);
+    } else if (fx.type === 'red') {
+      text('💥 KNOCKED OUT!', 640, 132, 34, '#ff5b6a', 'center', 900);
+    } else if (fx.type === 'victory') {
+      const scale = 0.82 + Math.min(1, progress * 3) * 0.18;
+      ctx.translate(640, 330);
+      ctx.scale(scale, scale);
+      ctx.shadowColor = '#ffbe28';
+      ctx.shadowBlur = 42;
+      text('🏆 VICTORY!', 0, 0, 96, '#ffd34d', 'center', 900);
+      ctx.shadowBlur = 0;
+      text('YOU WIN THE CUP', 0, 76, 28, '#ffffff', 'center', 800);
+    }
+    ctx.restore();
+  }
+
   function drawSweepBrush(state) {
     if (!state.sweepOn || !state.active || state.phase !== 'sliding') return;
     const s = state.active, sp = Math.hypot(s.vx, s.vy);
@@ -268,6 +319,7 @@ export function createRenderer(canvas) {
     ctx.restore();
     drawHUD(state);
     drawBanner(state);
+    drawRewardFx(state);
   }
 
   return { draw, toField };

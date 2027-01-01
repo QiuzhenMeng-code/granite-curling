@@ -32,9 +32,14 @@ export function createWorld(random, { demo = false } = {}) {
     banner: '', bannerSub: '', bannerUntil: 0,
     msg: '', sweepOn: false, sweepHeat: 0,
     time: 0, shake: 0, pauseTimer: 0, endTimer: 0, lastHit: 0,
+    rewardFx: null, // { type: 'gold' | 'red' | 'victory', started: number, duration: number }
   };
 
   const gauss = () => (random() + random() + random() - 1.5) / 1.5;
+
+  function triggerRewardFx(type, duration = 1.4) {
+    state.rewardFx = { type, started: state.time, duration };
+  }
 
   function spawnIce(x, y) {
     state.particles.push({ x, y, vx: random() * 70 - 35, vy: random() * 70 - 35, life: 0.5 + random() * 0.4 });
@@ -110,7 +115,10 @@ export function createWorld(random, { demo = false } = {}) {
       if (sweeping && random() < 0.7) spawnIce(s.x + random() * 30 - 15, s.y + random() * 30 - 15);
       if (s.y < ICE.y + STONE_R) { s.y = ICE.y + STONE_R; s.vy = Math.abs(s.vy) * 0.45; }
       if (s.y > ICE.y + ICE.h - STONE_R) { s.y = ICE.y + ICE.h - STONE_R; s.vy = -Math.abs(s.vy) * 0.45; }
-      if (s.x > BACK_X + STONE_R || s.x < ICE.x - 10) { s.out = true; s.vx = 0; s.vy = 0; }
+      if (s.x > BACK_X + STONE_R || s.x < ICE.x - 10) {
+        s.out = true; s.vx = 0; s.vy = 0;
+        if (s.team === 0 && !demo) triggerRewardFx('red');
+      }
     }
     // Equal-mass stone collisions, restitution 0.92: draws, guards and
     // take-outs all come out of this one rule.
@@ -154,10 +162,11 @@ export function createWorld(random, { demo = false } = {}) {
     }
     if (state.end >= ENDS) {
       state.phase = 'gameOver';
-      state.banner = state.score[0] > state.score[1] ? '🏆 YOU WIN THE CUP!'
+      state.banner = state.score[0] > state.score[1] ? '🏆 VICTORY!'
         : state.score[0] < state.score[1] ? 'AI WINS THE CUP' : '🤝 A DRAWN MATCH';
       state.bannerSub = `Final score — YOU ${state.score[0]} : ${state.score[1]} AI · Press R or Restart to play again.`;
       state.msg = 'Match over.';
+      if (state.score[0] > state.score[1] && !demo) triggerRewardFx('victory', 3.2);
     } else {
       state.phase = 'endScore';
       state.hammer = r.team === -1 ? state.hammer : 1 - r.team; // loser of the end gets hammer
@@ -221,6 +230,11 @@ export function createWorld(random, { demo = false } = {}) {
     if (state.active && !state.active.out && state.active.x < HOG_X && !state.active.hitSomething) {
       state.active.out = true;
       state.msg = 'Short of the hog line — stone removed.';
+      if (state.active.team === 0 && !demo) triggerRewardFx('red');
+    } else if (state.active && state.active.team === 0 && !state.active.out && !demo
+      && dist(state.active.x, state.active.y, HOUSE.x, HOUSE.y) <= HOUSE.r[3] + STONE_R) {
+      triggerRewardFx('gold', 1.8);
+      state.msg = '🎯 ON THE BUTTON! Perfect centre stone!';
     }
     state.active = null;
     state.sweepOn = false;
