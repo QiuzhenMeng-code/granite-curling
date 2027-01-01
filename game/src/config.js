@@ -33,14 +33,18 @@ export const COLORS = {
 };
 
 export const TEAMS = [
-  { name: 'YOU', color: COLORS.player, dark: '#0E7A66', light: '#B8FFF0' },
+  { name: '你', color: COLORS.player, dark: '#0E7A66', light: '#B8FFF0' },
   { name: 'AI', color: COLORS.ai, dark: '#9A3D16', light: '#FFD2B8' },
 ];
 
+// Hard caps so particle / trail arrays can never grow without bound.
+export const MAX_PARTICLES = 300;
+export const MAX_TRAIL = 120;
+
 export const DIFFICULTIES = {
-  easy: { label: 'Easy 简单', angleErr: 0.030, powerErr: 0.090, takeout: 0, guard: 0, auroraComp: 0, sweepChance: 0.15 },
-  medium: { label: 'Medium 中等', angleErr: 0.010, powerErr: 0.045, takeout: 0.62, guard: 0.30, auroraComp: 0.6, sweepChance: 0.45 },
-  hard: { label: 'Hard 困难', angleErr: 0.005, powerErr: 0.025, takeout: 0.9, guard: 0.45, auroraComp: 1, sweepChance: 0.7 },
+  easy: { label: '简单', angleErr: 0.030, powerErr: 0.090, takeout: 0, guard: 0, auroraComp: 0, sweepChance: 0.15 },
+  medium: { label: '中等', angleErr: 0.010, powerErr: 0.045, takeout: 0.62, guard: 0.30, auroraComp: 0.6, sweepChance: 0.45 },
+  hard: { label: '困难', angleErr: 0.005, powerErr: 0.025, takeout: 0.9, guard: 0.45, auroraComp: 1, sweepChance: 0.7 },
 };
 
 export const FONT = '"Segoe UI", system-ui, -apple-system, Roboto, Helvetica, Arial, "PingFang SC", "Microsoft YaHei", sans-serif';

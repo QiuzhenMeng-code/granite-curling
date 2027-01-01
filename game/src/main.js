@@ -1,11 +1,12 @@
 // Aurora Curling boot and the one loop. ?seed=N fixes randomness.
 // ?demo=1 runs an AI-vs-AI match. ?shot=match|sweep|end stages a screenshot
 // scene, paints it twice and sets window.__shotReady. ?test=1 self-test.
-import { FRICTION, HACK, HOUSE } from './config.js';
+import { FRICTION, HACK, HOUSE, MAX_PARTICLES, MAX_TRAIL, STONE_R } from './config.js';
 import { createRandom } from './random.js';
 import {
-  EVENT_END, EVENT_HIT, EVENT_SCORE, EVENT_THROW, auroraAt, computeScore,
-  createWorld, curlAccel, dragToShot,
+  EVENT_AURORA_CORE, EVENT_END, EVENT_HIT, EVENT_SCORE, EVENT_THROW,
+  auroraAt, computeScore, createWorld, curlAccel, dragToShot, inHouseStone,
+  pushCapped,
 } from './world.js';
 import { createInput } from './input.js';
 import { createRenderer } from './render.js';
@@ -27,16 +28,33 @@ if (shot || demo) document.body.classList.add('no-ui');
 // --- Sound: all WebAudio synthesis, no external files ----------------------
 let audioCtx = null;
 let muted = false;
+let audioUnlocked = false; // only init after a user gesture (autoplay policy)
 function audio() {
-  if (!audioCtx) {
-    try { audioCtx = new (window.AudioContext || window.webkitAudioContext)(); } catch { /* no sound */ }
-  }
-  if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume();
-  return audioCtx;
+  if (!audioUnlocked) return null;
+  try {
+    if (!audioCtx) {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return null;
+      audioCtx = new AC();
+    }
+    if (audioCtx.state === 'suspended' || audioCtx.state === 'interrupted') {
+      const p = audioCtx.resume();
+      if (p && p.catch) p.catch(() => { /* stay silent */ });
+    }
+    if (audioCtx.state === 'closed') return null;
+    return audioCtx;
+  } catch { return null; } // degrade silently, never throw
+}
+function unlockAudio() {
+  audioUnlocked = true;
+  audio();
 }
 function tone(freq, dur, type, gain, delay = 0, slideTo = null) {
   const ac = audio();
   if (!ac || muted || demo || shot) return;
+  try { toneInner(ac, freq, dur, type, gain, delay, slideTo); } catch { /* silent */ }
+}
+function toneInner(ac, freq, dur, type, gain, delay, slideTo) {
   const t0 = ac.currentTime + delay;
   const o = ac.createOscillator();
   const g = ac.createGain();
@@ -52,6 +70,9 @@ function tone(freq, dur, type, gain, delay = 0, slideTo = null) {
 function noise(dur, gain, filterType, freq, delay = 0) {
   const ac = audio();
   if (!ac || muted || demo || shot) return;
+  try { noiseInner(ac, dur, gain, filterType, freq, delay); } catch { /* silent */ }
+}
+function noiseInner(ac, dur, gain, filterType, freq, delay) {
   const t0 = ac.currentTime + delay;
   const len = Math.max(1, Math.floor(ac.sampleRate * dur));
   const buffer = ac.createBuffer(1, len, ac.sampleRate);
@@ -75,10 +96,13 @@ const sfx = {
   score() { [523, 659, 784].forEach((f, i) => tone(f, 0.22, 'sine', 0.08, i * 0.11)); },
   victory() { [523, 659, 784, 1047, 784, 1047].forEach((f, i) => tone(f, 0.3, 'triangle', 0.09, i * 0.16)); },
   defeat() { [392, 330, 262].forEach((f, i) => tone(f, 0.32, 'sine', 0.07, i * 0.18)); },
+  auroraCore() { tone(880, 0.18, 'sine', 0.07, 0, 1320); tone(1320, 0.22, 'sine', 0.05, 0.1, 880); },
 };
 
 function announce() {
-  statusEl.textContent = `${state.msg} End ${state.end}. Score YOU ${state.score[0]}, AI ${state.score[1]}.`;
+  statusEl.textContent = state.mode === 'practice'
+    ? `${state.msg} 练习模式。`
+    : `${state.msg} 第 ${state.end} 局。比分 你 ${state.score[0]}，AI ${state.score[1]}。`;
 }
 
 function runShot(name) {
@@ -101,22 +125,82 @@ function runGame() {
   const restartBtn = document.getElementById('btnRestart');
   let chosenDifficulty = 'medium';
   let lastPhase = '';
+  const guideEl = document.getElementById('guide');
+  const guideStepEl = document.getElementById('guideStep');
+  const guideDotsEl = document.getElementById('guideDots');
+  const guideNextBtn = document.getElementById('btnGuideNext');
+  const GUIDE_KEY = 'aurora-curling-guide-seen';
+  const GUIDE_STEPS = [
+    '① 向后拉，松开投掷。拉得越远，力度越大；虚线是预测路线。',
+    '② 极光带会扫过冰面，改变弯曲；进入核心，弯曲反转。看虚线框预判它的位置。',
+    '③ 冰壶移动时连点或长按扫冰，跑得更远、更直；注意体力。',
+  ];
+  let guideStep = -1; // -1 = guide closed
+  const guideSeen = () => {
+    try { return window.localStorage.getItem(GUIDE_KEY) === '1'; } catch { return false; }
+  };
+  const markGuideSeen = () => {
+    try { window.localStorage.setItem(GUIDE_KEY, '1'); } catch { /* private mode: ignore */ }
+  };
+  function showGuideStep(i) {
+    guideStep = i;
+    guideStepEl.textContent = GUIDE_STEPS[i];
+    guideDotsEl.textContent = GUIDE_STEPS.map((_, j) => (j === i ? '●' : '○')).join('');
+    guideNextBtn.textContent = i === GUIDE_STEPS.length - 1 ? '开始投壶' : '下一步';
+    guideEl.classList.remove('hidden');
+  }
+  function closeGuide() {
+    guideStep = -1;
+    guideEl.classList.add('hidden');
+    markGuideSeen();
+  }
+  guideNextBtn.addEventListener('click', () => {
+    unlockAudio();
+    if (guideStep >= GUIDE_STEPS.length - 1) closeGuide();
+    else showGuideStep(guideStep + 1);
+  });
+  document.getElementById('btnGuideSkip').addEventListener('click', () => {
+    unlockAudio();
+    closeGuide();
+  });
+  const practiceBtns = [document.getElementById('btnClear'), document.getElementById('btnMenu')];
+  const setPracticeUi = (on) => practiceBtns.forEach((b) => b.classList.toggle('hidden', !on));
 
   document.querySelectorAll('[data-diff]').forEach((btn) => {
     btn.addEventListener('click', () => {
-      audio();
+      unlockAudio();
       chosenDifficulty = btn.dataset.diff;
       document.querySelectorAll('[data-diff]').forEach((b) => b.classList.toggle('selected', b === btn));
     });
   });
   document.getElementById('btnStart').addEventListener('click', () => {
-    audio();
+    unlockAudio();
     menuEl.classList.add('hidden');
     howEl.classList.add('hidden');
+    setPracticeUi(false);
     world.startMatch(chosenDifficulty);
+    if (!guideSeen() && !demo && !shot) showGuideStep(0);
+  });
+  document.getElementById('btnPractice').addEventListener('click', () => {
+    unlockAudio();
+    menuEl.classList.add('hidden');
+    howEl.classList.add('hidden');
+    setPracticeUi(true);
+    world.startPractice();
+  });
+  document.getElementById('btnClear').addEventListener('click', () => {
+    unlockAudio();
+    world.clearPractice();
+  });
+  document.getElementById('btnMenu').addEventListener('click', () => {
+    unlockAudio();
+    world.exitToMenu();
+    setPracticeUi(false);
+    actionBtn.classList.add('hidden');
+    menuEl.classList.remove('hidden');
   });
   document.getElementById('btnHow').addEventListener('click', () => {
-    audio();
+    unlockAudio();
     menuEl.classList.add('hidden');
     howEl.classList.remove('hidden');
   });
@@ -125,28 +209,32 @@ function runGame() {
     menuEl.classList.remove('hidden');
   });
   actionBtn.addEventListener('click', () => {
-    audio();
+    unlockAudio();
     if (state.phase === 'endScore') world.nextEnd();
     else if (state.phase === 'gameOver') world.startMatch(chosenDifficulty);
   });
   muteBtn.addEventListener('click', () => {
     muted = !muted;
     muteBtn.textContent = muted ? '🔇' : '🔊';
-    muteBtn.title = muted ? 'Unmute 取消静音' : 'Mute 静音';
+    muteBtn.title = muted ? '取消静音' : '静音';
   });
   restartBtn.addEventListener('click', () => {
-    audio();
+    unlockAudio();
     if (state.phase === 'menu') return;
-    world.startMatch(chosenDifficulty);
+    if (state.mode === 'practice') world.clearPractice();
+    else world.startMatch(chosenDifficulty);
   });
   window.addEventListener('keydown', (e) => {
     if (e.key.toLowerCase() === 'm') muteBtn.click();
-    if (e.key.toLowerCase() === 'r' && state.phase !== 'menu') world.startMatch(chosenDifficulty);
+    if (e.key.toLowerCase() === 'r' && state.phase !== 'menu') {
+      if (state.mode === 'practice') world.clearPractice();
+      else world.startMatch(chosenDifficulty);
+    }
     if (e.key === ' ' && state.phase === 'menu') document.getElementById('btnStart').click();
   });
 
-  createInput(canvas, renderer, world, {
-    onAnyGesture() { audio(); },
+  const input = createInput(canvas, renderer, world, {
+    onAnyGesture() { unlockAudio(); },
     onThrow(angle, power, spin) {
       world.throwStone(0, angle, power, spin);
       sfx.throwStone();
@@ -160,10 +248,10 @@ function runGame() {
     if (state.phase === lastPhase) return;
     lastPhase = state.phase;
     if (state.phase === 'endScore') {
-      actionBtn.textContent = 'Next end 下一局 ▶';
+      actionBtn.textContent = state.extraEnd && state.end >= 3 ? '加赛局 ▶' : '下一局 ▶';
       actionBtn.classList.remove('hidden');
     } else if (state.phase === 'gameOver') {
-      actionBtn.textContent = 'Play again 再来一局 ▶';
+      actionBtn.textContent = '再来一局 ▶';
       actionBtn.classList.remove('hidden');
     } else {
       actionBtn.classList.add('hidden');
@@ -182,9 +270,10 @@ function runGame() {
     last = now;
     if (demo) dt *= 2.1;
     const prevPhase = state.phase;
-    const events = world.step(dt, {});
+    const events = guideStep >= 0 ? 0 : world.step(dt, { sweepHeld: input.sweepHeld });
     if (events & EVENT_THROW) sfx.throwStone();
     if (events & EVENT_HIT) sfx.hit(state.lastHit);
+    if (events & EVENT_AURORA_CORE) sfx.auroraCore();
     if (events & EVENT_END) {
       if (state.phase === 'gameOver') {
         if (state.score[0] > state.score[1]) sfx.victory();
@@ -276,6 +365,60 @@ function runTests() {
   sw.throwStone(0, 0, 30, 1);
   const before = sw.state.stamina;
   ok('sweep pulse applies while sliding', sw.sweepPulse() === true && sw.state.stamina === before - 8);
+
+  // Edge-touch scoring: centre outside the ring but disc edge touching counts.
+  const edgeX = HOUSE.x + HOUSE.r[0] + STONE_R;
+  ok('edge touching counts', inHouseStone(mk(0, edgeX, HOUSE.y))
+    && computeScore([mk(0, edgeX, HOUSE.y)]).points === 1);
+  ok('edge just missing does not count', !inHouseStone(mk(0, edgeX + 0.5, HOUSE.y))
+    && computeScore([mk(0, edgeX + 0.5, HOUSE.y)]).team === -1);
+
+  // Particle / trail caps.
+  const capArr = [];
+  for (let i = 0; i < MAX_PARTICLES + 50; i += 1) pushCapped(capArr, i, MAX_PARTICLES);
+  ok('particle cap enforced', capArr.length === MAX_PARTICLES && capArr[0] === 50);
+  const trailArr = [];
+  for (let i = 0; i < MAX_TRAIL + 30; i += 1) pushCapped(trailArr, i, MAX_TRAIL);
+  ok('trail cap enforced', trailArr.length === MAX_TRAIL);
+
+  // Hold-to-sweep drains stamina and stops when empty.
+  const hw = createWorld(createRandom(4));
+  hw.startMatch('medium');
+  hw.throwStone(0, 0, 40, 1);
+  const stam0 = hw.state.stamina;
+  for (let i = 0; i < 60; i += 1) hw.step(1 / 60, { sweepHeld: true });
+  ok('hold sweep drains stamina', hw.state.stamina < stam0 - 5 && hw.state.sweepOn);
+  hw.state.stamina = 0.5;
+  for (let i = 0; i < 30; i += 1) hw.step(1 / 60, { sweepHeld: true });
+  ok('hold sweep stops when stamina empty', hw.state.stamina <= 0.5 && !hw.state.sweepOn);
+
+  // Tied after 3 ends -> extra end, then a decider ends the match.
+  const ew = createWorld(createRandom(6));
+  ew.startMatch('medium');
+  ew.state.end = 3; ew.state.score = [2, 1]; ew.state.hammer = 0;
+  ew.state.stones = [mk(1, HOUSE.x + 10, HOUSE.y)]; // AI scores 1 -> 2:2 tie
+  ew.scoreEnd();
+  ok('tie after 3 ends -> extra end', ew.state.phase === 'endScore' && ew.state.extraEnd
+    && ew.state.score[0] === 2 && ew.state.score[1] === 2);
+  ok('extra-end hammer to non-scorer', ew.state.hammer === 0);
+  ew.nextEnd();
+  ok('extra end is end 4', ew.state.end === 4);
+  ew.state.stones = [mk(0, HOUSE.x + 10, HOUSE.y)]; // player scores -> decider
+  ew.scoreEnd();
+  ok('extra end decider ends match', ew.state.phase === 'gameOver' && ew.state.score[0] === 3);
+
+  // Practice mode: unlimited stones, clear, exit.
+  const pw2 = createWorld(createRandom(8));
+  pw2.startPractice();
+  ok('practice starts aiming', pw2.state.mode === 'practice' && pw2.state.phase === 'aim');
+  pw2.throwStone(0, 0, 27, 1);
+  let pGuard = 0;
+  while (pw2.state.phase !== 'aim' && pGuard < 60 * 30) { pw2.step(1 / 60, {}); pGuard += 1; }
+  ok('practice returns to aim (unlimited)', pw2.state.phase === 'aim');
+  pw2.clearPractice();
+  ok('practice clear empties ice', pw2.state.stones.length === 0 && pw2.state.phase === 'aim');
+  pw2.exitToMenu();
+  ok('practice exit to menu', pw2.state.phase === 'menu');
 
   const demoWorld = createWorld(createRandom(7), { demo: true });
   let guard = 0;

@@ -3,7 +3,8 @@
 // the ice, stones from both teams, the house, end, hammer and score. The
 // match scene is the cover: the player mid-drag with the predicted line
 // bending through the aurora. Deterministic for a given seed.
-import { AURORA_SPAN, AURORA_SPEED, HOUSE } from './config.js';
+import { AURORA_SPAN, AURORA_SPEED, HOUSE, MAX_PARTICLES, MAX_TRAIL } from './config.js';
+import { pushCapped } from './world.js';
 
 function stone(team, x, y, rot = 0) {
   return { team, x, y, vx: 0, vy: 0, spin: 1, rot, out: false, hitSomething: true, inAurora: 0 };
@@ -46,17 +47,17 @@ export function stageShot(name, world) {
     state.sweepOn = true;
     state.power = 38;
     state.spin = 1;
-    state.msg = 'Stone away! Tap Sweep 扫冰 to run farther.';
+    state.msg = '已投出 · 连点或长按扫冰';
     placeAurora(state, 760); // band covering the sliding stone
     state.trail = [];
     for (let i = 0; i < 26; i += 1) {
-      state.trail.push({ x: 700 - i * 13, y: 318 - i * 0.7 + Math.sin(i * 0.7) * 3, a: 0.5 - i * 0.014 });
+      pushCapped(state.trail, { x: 700 - i * 13, y: 318 - i * 0.7 + Math.sin(i * 0.7) * 3, a: 0.5 - i * 0.014 }, MAX_TRAIL);
     }
     for (let i = 0; i < 22; i += 1) {
-      state.particles.push({
+      pushCapped(state.particles, {
         x: 724 + (i % 7) * 5 - 15, y: 306 + ((i * 37) % 30),
         vx: 0, vy: 0, life: 0.45 + (i % 5) * 0.1,
-      });
+      }, MAX_PARTICLES);
     }
     return;
   }
@@ -73,12 +74,12 @@ export function stageShot(name, world) {
       stone(1, HOUSE.x + 18, HOUSE.y - 104, 1.1),
     ];
     state.phase = 'endScore';
-    state.banner = 'You score 2';
-    state.bannerSub = 'End 2 complete · YOU 4 : 1 AI';
+    state.banner = '你得 2 分';
+    state.bannerSub = '比分 你 4 : 1 AI';
     state.score = [4, 1];
     state.endScores = [[2, 0], [2, 0]];
     state.lastScore = { team: 0, points: 2 };
-    state.msg = 'End complete — Next end 进入第 3 局.';
+    state.msg = '下一局 ▶';
     placeAurora(state, 620);
     return;
   }
@@ -99,6 +100,6 @@ export function stageShot(name, world) {
   state.dragDx = -118;
   state.dragDy = 26;
   state.dragValid = true;
-  state.msg = 'Drag back & release 向后拉，松开投掷 · watch the aurora 极光带 →';
+  state.msg = '向后拉，松开投掷 · 看极光带 →';
   placeAurora(state, 820); // band between hack and house, preview bends in it
 }

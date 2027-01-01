@@ -32,28 +32,38 @@ offline with no CDN or external resources.
   Drag direction sets the throw direction, drag distance sets power. A
   faint predicted line and ghost stone show the route while you drag;
   aiming is smoothed so it stays slow and steady.
-- **⟲ CCW / ⟳ CW buttons** choose counter-clockwise / clockwise rotation.
-- **Sweep**: tap the Sweep button repeatedly while your stone slides. Each
-  tap is a short pulse that lowers deceleration and straightens the line,
-  costing a little stamina (shown in the bottom bar, slowly recovering).
-- **Rules**: 3 ends, 4 stones per team per end, alternating throws. Only
-  the team closest to the button scores, one point per stone closer than
-  the opponent's best. The loser of an end gets the hammer (🔨, last stone)
-  next end. A stone stopping short of the hog line without touching
-  anything is removed; stones past the back line are out. Real momentum
-  collisions make take-outs and guards work.
-- **Reward feedback**: stop on the button for a gold halo and
-  🎯 ON THE BUTTON; get knocked out for a red halo; win for a giant
-  🏆 VICTORY. Scoring stones get gold rings at the end of each end.
+- **⟲ 逆时针 / ⟳ 顺时针 buttons** (bottom-left thumb zone) choose rotation.
+- **Sweep 扫冰** (big bottom-right button): tap repeatedly for pulses, or
+  hold for continuous sweeping. Both lower deceleration and straighten the
+  line, draining stamina (bottom bar, slowly recovering; hold stops when
+  empty). Keyboard S works the same way.
+- **Rules**: 3 ends, 4 stones per team per end, alternating throws. A stone
+  counts as in the house when its disc edge touches the outer ring (centre
+  distance ≤ house radius + stone radius); closer is still compared by
+  centre distance. Only the closest team scores, one point per stone closer
+  than the opponent's best. The non-scoring side gets the hammer (🔨) next
+  end; a blank end keeps the hammer. **Tied after 3 ends → extra ends**
+  until someone leads. A stone stopping short of the hog line without
+  touching anything is removed; stones past the back line are out.
+- **Aurora warning**: when your stone enters the aurora core, a banner
+  pops up — ⚠️极光核心！冰壶弯曲反转 — once per entry.
+- **Reward feedback**: stop on the button for a gold halo and 🎯 正中中心；
+  get knocked out for a red halo; win for a giant 🏆 VICTORY. Scoring
+  stones get gold rings at the end of each end.
+- **Practice mode 练习模式**: no AI, unlimited stones, clear-the-ice and
+  back-to-menu buttons — for rehearsing aurora prediction.
+- First match shows a 3-step guide (remembered in localStorage; safe if
+  storage is unavailable).
 - **Difficulty** on the start screen: Easy 简单 (aims at the centre, big
   errors), Medium 中等 (considers collisions and compensates for the
   aurora), Hard 困难 (tries to knock your stones out, more accurate).
   Default Medium; the AI is tuned to be beatable.
 - **Sound**: fully synthesized with WebAudio — low sliding throw, soft
   stone clack, sweeping shush, rising score chime, short victory melody.
-  🔊/🔇 mute button.
+  🔊/🔇 mute button. Audio inits only after a user gesture and degrades
+  silently if the browser blocks it.
 - Keyboard: arrows fine-tune aim/power, Q/E rotation, Space throw,
-  S sweep, M mute, R restart.
+  S tap/hold sweep, M mute, R restart.
 
 Extra modes: `?demo=1&seed=N` runs an AI-vs-AI match, `?test=1` runs the
 logic self-test, `?seed=N` fixes randomness,

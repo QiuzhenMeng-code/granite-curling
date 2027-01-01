@@ -9,6 +9,7 @@ export function createInput(canvas, renderer, world, { onThrow, onSweep, onAnyGe
   const keys = {};
   let dragStart = null;
   let pointerId = null;
+  let sweepButtonHeld = false;
 
   function applyDrag(p) {
     const dx = p.x - dragStart.x;
@@ -50,7 +51,7 @@ export function createInput(canvas, renderer, world, { onThrow, onSweep, onAnyGe
         onThrow(state.aimAngle, state.power, state.spin);
         return;
       }
-      state.msg = 'Pull back farther 拉远一点再松开投掷';
+      state.msg = '拉远一点再松开';
     }
     state.dragValid = false;
   }
@@ -59,6 +60,7 @@ export function createInput(canvas, renderer, world, { onThrow, onSweep, onAnyGe
 
   window.addEventListener('keydown', (e) => {
     if (onAnyGesture) onAnyGesture();
+    if (e.key.toLowerCase() === 's' && !e.repeat) onSweep(); // tap pulse; hold handled via keys
     if (e.repeat) return;
     keys[e.key.toLowerCase()] = true;
     if (state.phase === 'aim') {
@@ -73,13 +75,13 @@ export function createInput(canvas, renderer, world, { onThrow, onSweep, onAnyGe
         onThrow(state.aimAngle, state.power, state.spin);
       }
     }
-    if (e.key.toLowerCase() === 's') onSweep();
   });
   window.addEventListener('keyup', (e) => { keys[e.key.toLowerCase()] = false; });
   window.addEventListener('blur', () => {
     for (const k of Object.keys(keys)) keys[k] = false;
     state.dragging = false;
     pointerId = null;
+    sweepButtonHeld = false;
   });
 
   const btnSpinL = document.getElementById('btnSpinL');
@@ -88,13 +90,19 @@ export function createInput(canvas, renderer, world, { onThrow, onSweep, onAnyGe
   if (btnSpinL) btnSpinL.addEventListener('click', () => { if (onAnyGesture) onAnyGesture(); state.spin = -1; });
   if (btnSpinR) btnSpinR.addEventListener('click', () => { if (onAnyGesture) onAnyGesture(); state.spin = 1; });
   if (btnSweep) {
-    // Tap repeatedly while the stone slides; each tap is one sweep pulse.
+    // Tap = one sweep pulse; hold = continuous sweeping (drains stamina).
     btnSweep.addEventListener('pointerdown', (e) => {
       e.preventDefault();
       if (onAnyGesture) onAnyGesture();
+      sweepButtonHeld = true;
       onSweep();
     });
+    const release = () => { sweepButtonHeld = false; };
+    btnSweep.addEventListener('pointerup', release);
+    btnSweep.addEventListener('pointerleave', release);
+    btnSweep.addEventListener('pointercancel', release);
+    btnSweep.addEventListener('contextmenu', (e) => e.preventDefault());
   }
 
-  return { get sweepHeld() { return Boolean(keys.s); } };
+  return { get sweepHeld() { return Boolean(keys.s) || sweepButtonHeld; } };
 }

@@ -3,14 +3,15 @@
 // step(dt, { sweep }) and renders state.
 import {
   AURORA_CORE, AURORA_EDGE, AURORA_SPAN, AURORA_SPEED, BACK_X, DIFFICULTIES,
-  ENDS, FRICTION, HACK, HOG_X, HOUSE, ICE, STONES_PER_END, STONE_R, TEAMS,
-  clamp, dist,
+  ENDS, FRICTION, HACK, HOG_X, HOUSE, ICE, MAX_PARTICLES, MAX_TRAIL,
+  STONES_PER_END, STONE_R, TEAMS, clamp, dist,
 } from './config.js';
 
 export const EVENT_THROW = 1;
 export const EVENT_HIT = 2;
 export const EVENT_END = 4;
 export const EVENT_SCORE = 8;
+export const EVENT_AURORA_CORE = 16;
 
 const smoothstep = (a, b, x) => {
   const t = clamp((x - a) / (b - a), 0, 1);
@@ -68,9 +69,24 @@ export function dragToShot(dx, dy) {
   return { angle, power, distance, valid: distance >= DRAG_MIN };
 }
 
+// Push with a hard cap: oldest items are dropped, arrays never grow forever.
+export function pushCapped(arr, item, max) {
+  arr.push(item);
+  if (arr.length > max) arr.splice(0, arr.length - max);
+  return arr;
+}
+
+// A stone counts as in the house when its disc edge touches the outer ring:
+// centre distance <= house radius + stone radius. (Who is closer is still
+// compared by centre distance.) Single definition used by scoring, AI
+// stone selection and rendering highlights.
+export function inHouseStone(s) {
+  return !s.out && dist(s.x, s.y, HOUSE.x, HOUSE.y) <= HOUSE.r[0] + STONE_R;
+}
+
 export function scoringStones(list) {
   const live = list
-    .filter((s) => !s.out && dist(s.x, s.y, HOUSE.x, HOUSE.y) <= HOUSE.r[0] + STONE_R)
+    .filter(inHouseStone)
     .sort((a, b) => dist(a.x, a.y, HOUSE.x, HOUSE.y) - dist(b.x, b.y, HOUSE.x, HOUSE.y));
   if (!live.length) return [];
   const t = live[0].team;
@@ -92,6 +108,9 @@ export function createWorld(random, { demo = false, difficulty = 'medium' } = {}
   const state = {
     stones: [], particles: [], trail: [],
     phase: 'menu', // menu | aim | aiAim | sliding | pause | endScore | gameOver
+    mode: 'match', // match | practice
+    extraEnd: false, // true while a tied match is in extra-end territory
+    auroraWarnUntil: 0, // ⚠️极光核心 warning banner visible until this time
     end: 1, thrown: [0, 0], score: [0, 0], endScores: [],
     turn: 0, hammer: 1,
     difficulty: DIFFICULTIES[difficulty] ? difficulty : 'medium',
@@ -114,13 +133,15 @@ export function createWorld(random, { demo = false, difficulty = 'medium' } = {}
   }
 
   function spawnIce(x, y) {
-    state.particles.push({ x, y, vx: random() * 70 - 35, vy: random() * 70 - 35, life: 0.5 + random() * 0.4 });
+    pushCapped(state.particles,
+      { x, y, vx: random() * 70 - 35, vy: random() * 70 - 35, life: 0.5 + random() * 0.4 },
+      MAX_PARTICLES);
   }
 
   function planAI(team) {
     const cfg = DIFFICULTIES[demo ? 'medium' : state.difficulty];
     const foe = 1 - team;
-    const inHouse = state.stones.filter((s) => !s.out && dist(s.x, s.y, HOUSE.x, HOUSE.y) < HOUSE.r[0] + STONE_R);
+    const inHouse = state.stones.filter(inHouseStone);
     const foeStones = inHouse.filter((s) => s.team === foe)
       .sort((a, b) => dist(a.x, a.y, HOUSE.x, HOUSE.y) - dist(b.x, b.y, HOUSE.x, HOUSE.y));
     const myStones = inHouse.filter((s) => s.team === team);
@@ -164,17 +185,21 @@ export function createWorld(random, { demo = false, difficulty = 'medium' } = {}
     const s = {
       team, x: HACK.x, y: HACK.y,
       vx: Math.cos(angle) * speed, vy: Math.sin(angle) * speed,
-      spin, rot: random() * 6.28, out: false, hitSomething: false, inAurora: 0,
+      spin, rot: random() * 6.28, out: false, hitSomething: false, inAurora: 0, wasInCore: false,
     };
     state.stones.push(s);
+    // Practice is unlimited: keep only the newest stones so physics stays fast.
+    if (state.mode === 'practice' && state.stones.length > 24) {
+      state.stones.splice(0, state.stones.length - 24);
+    }
     state.thrown[team] += 1;
     state.active = s;
     state.trail = [];
     state.dragging = false;
     state.phase = 'sliding';
     state.msg = team === 0 && !demo
-      ? 'Stone away! Tap Sweep 扫冰 to run farther.'
-      : `${TEAMS[team].name} delivers…`;
+      ? '已投出 · 连点或长按扫冰'
+      : 'AI 投壶…';
     return EVENT_THROW;
   }
 
@@ -200,6 +225,12 @@ export function createWorld(random, { demo = false, difficulty = 'medium' } = {}
       const sweeping = state.sweepOn && s === state.active;
       const aur = auroraAt(s.x, state.time, state.aurora);
       s.inAurora = aur.intensity;
+      // Player stone entering the aurora core: one warning per entry.
+      if (s.team === 0 && !demo && aur.core && !s.wasInCore) {
+        state.auroraWarnUntil = state.time + 1.2;
+        events |= EVENT_AURORA_CORE;
+      }
+      s.wasInCore = aur.core;
       const fric = frictionAt(aur.intensity, sweeping);
       const curlA = curlAccel(s.spin, sp, aur.intensity, sweeping);
       const px = -s.vy / sp, py = s.vx / sp;
@@ -212,15 +243,14 @@ export function createWorld(random, { demo = false, difficulty = 'medium' } = {}
       s.y += s.vy * dt;
       s.rot += s.spin * dt * 1.4;
       if (s === state.active && sp > 40) {
-        state.trail.push({ x: s.x, y: s.y, a: 0.5 });
-        if (state.trail.length > 90) state.trail.shift();
+        pushCapped(state.trail, { x: s.x, y: s.y, a: 0.5 }, MAX_TRAIL);
       }
       if (sweeping && random() < 0.7) spawnIce(s.x + random() * 30 - 15, s.y + random() * 30 - 15);
       if (s.y < ICE.y + STONE_R) { s.y = ICE.y + STONE_R; s.vy = Math.abs(s.vy) * 0.45; }
       if (s.y > ICE.y + ICE.h - STONE_R) { s.y = ICE.y + ICE.h - STONE_R; s.vy = -Math.abs(s.vy) * 0.45; }
       if (s.x > BACK_X + STONE_R || s.x < ICE.x - 10) {
         s.out = true; s.vx = 0; s.vy = 0;
-        if (s.team === 0 && !demo) triggerRewardFx('red');
+        if (s.team === 0 && !demo && state.mode !== 'practice') triggerRewardFx('red');
       }
     }
     // Equal-mass stone collisions, restitution 0.92: draws, guards and
@@ -257,20 +287,30 @@ export function createWorld(random, { demo = false, difficulty = 'medium' } = {}
     state.lastScore = r;
     state.endScores.push([r.team === 0 ? r.points : 0, r.team === 1 ? r.points : 0]);
     if (r.team >= 0) state.score[r.team] += r.points;
-    if (state.end >= ENDS) {
+    // Hammer for the next end: the side that did not score; on a blank end
+    // the hammer stays where it was (standard blank-end rule).
+    if (r.team >= 0) state.hammer = 1 - r.team;
+    const tied = state.score[0] === state.score[1];
+    if (state.end >= ENDS && tied) {
+      // Extra end: keep playing ends until someone leads.
+      state.extraEnd = true;
+      state.phase = 'endScore';
+      state.banner = '平局 · 加赛局';
+      state.bannerSub = `比分 你 ${state.score[0]} : ${state.score[1]} AI · ${state.hammer === 0 ? '你后手 🔨' : 'AI 后手 🔨'}`;
+      state.msg = '加赛局 ▶';
+      state.endTimer = demo ? 1.4 : Infinity;
+    } else if (state.end >= ENDS) {
       state.phase = 'gameOver';
-      state.banner = state.score[0] > state.score[1] ? 'Victory'
-        : state.score[0] < state.score[1] ? 'Defeat' : 'Draw';
-      state.bannerSub = `Final score 最终比分 — YOU ${state.score[0]} : ${state.score[1]} AI`;
-      state.msg = 'Match over. Play again?';
+      state.banner = state.score[0] > state.score[1] ? 'Victory' : 'Defeat';
+      state.bannerSub = `最终比分 你 ${state.score[0]} : ${state.score[1]} AI`;
+      state.msg = '比赛结束';
       if (state.score[0] > state.score[1] && !demo) triggerRewardFx('victory', 3.2);
     } else {
       state.phase = 'endScore';
-      state.hammer = r.team === -1 ? state.hammer : 1 - r.team; // loser gets hammer
-      state.banner = r.team === -1 ? 'Blank end'
-        : r.team === 0 ? `You score ${r.points}` : `AI scores ${r.points}`;
-      state.bannerSub = `End ${state.end} complete · YOU ${state.score[0]} : ${state.score[1]} AI`;
-      state.msg = `End complete — Next end 进入第 ${state.end + 1} 局.`;
+      state.banner = r.team === -1 ? '本局无人得分'
+        : r.team === 0 ? `你得 ${r.points} 分` : `AI 得 ${r.points} 分`;
+      state.bannerSub = `比分 你 ${state.score[0]} : ${state.score[1]} AI`;
+      state.msg = '下一局 ▶';
       state.endTimer = demo ? 1.4 : Infinity;
     }
     return EVENT_END | (r.points > 0 ? EVENT_SCORE : 0);
@@ -283,17 +323,25 @@ export function createWorld(random, { demo = false, difficulty = 'medium' } = {}
     state.sweepUntil = -1;
     state.aiSweepAt = -1;
     state.dragging = false;
+    if (state.mode === 'practice') {
+      state.phase = 'aim';
+      state.turn = 0;
+      state.aimAngle = 0;
+      state.power = 26;
+      state.msg = '练习 · 向后拉，松开投掷';
+      return 0;
+    }
     if (state.thrown[0] >= STONES_PER_END && state.thrown[1] >= STONES_PER_END) return scoreEnd();
     if (demo || state.turn === 1) {
       state.phase = 'aiAim';
       state.aiTimer = 0;
       state.aiPlan = planAI(state.turn);
-      state.msg = `${TEAMS[state.turn].name} is lining up the shot…`;
+      state.msg = 'AI 瞄准中…';
     } else {
       state.phase = 'aim';
       state.aimAngle = 0;
       state.power = 26;
-      state.msg = 'Drag back & release 向后拉，松开投掷 · watch the aurora 极光带 →';
+      state.msg = '向后拉，松开投掷 · 看极光带 →';
     }
     return 0;
   }
@@ -304,16 +352,16 @@ export function createWorld(random, { demo = false, difficulty = 'medium' } = {}
     state.thrown = [0, 0];
     state.turn = 1 - state.hammer; // non-hammer throws first
     state.aurora = { phase: random() }; // new path each end, shown in advance
-    state.banner = `END ${state.end} OF ${ENDS}`;
-    state.bannerSub = state.hammer === 0
-      ? 'You have the hammer 后手 (last stone).'
-      : 'AI has the hammer 后手 (last stone).';
+    state.banner = state.end > ENDS ? '加赛局' : `第 ${state.end} 局 / 共 ${ENDS} 局`;
+    state.bannerSub = state.hammer === 0 ? '你后手 🔨' : 'AI 后手 🔨';
     state.bannerUntil = state.time + 2.2;
     return beginTurn();
   }
 
   function startMatch(difficulty) {
     if (difficulty && DIFFICULTIES[difficulty]) state.difficulty = difficulty;
+    state.mode = 'match';
+    state.extraEnd = false;
     state.particles = [];
     state.end = 1;
     state.score = [0, 0];
@@ -322,6 +370,48 @@ export function createWorld(random, { demo = false, difficulty = 'medium' } = {}
     state.stamina = 100;
     state.rewardFx = null;
     return startEnd();
+  }
+
+  // Practice: no AI, no scoring pressure, unlimited stones, aurora as usual.
+  function startPractice() {
+    state.mode = 'practice';
+    state.extraEnd = false;
+    state.particles = [];
+    state.trail = [];
+    state.stones = [];
+    state.end = 1;
+    state.score = [0, 0];
+    state.endScores = [];
+    state.thrown = [0, 0];
+    state.turn = 0;
+    state.hammer = 0;
+    state.stamina = 100;
+    state.rewardFx = null;
+    state.aurora = { phase: random() };
+    state.banner = '练习模式';
+    state.bannerSub = '无限投壶 · 练极光预判';
+    state.bannerUntil = state.time + 2.2;
+    return beginTurn();
+  }
+
+  function clearPractice() {
+    if (state.mode !== 'practice') return 0;
+    state.stones = [];
+    state.trail = [];
+    state.active = null;
+    state.sweepOn = false;
+    state.stamina = 100;
+    state.bannerUntil = -1;
+    return beginTurn();
+  }
+
+  function exitToMenu() {
+    state.mode = 'match';
+    state.phase = 'menu';
+    state.active = null;
+    state.sweepOn = false;
+    state.dragging = false;
+    return 0;
   }
 
   function nextEnd() {
@@ -333,14 +423,15 @@ export function createWorld(random, { demo = false, difficulty = 'medium' } = {}
   function settleTurn() {
     // Simplified hog-line rule: a delivered stone stopping short of the hog
     // line without touching anything is removed.
-    if (state.active && !state.active.out && state.active.x < HOG_X && !state.active.hitSomething) {
+    if (state.mode !== 'practice' && state.active && !state.active.out
+      && state.active.x < HOG_X && !state.active.hitSomething) {
       state.active.out = true;
-      state.msg = 'Short of the hog line — stone removed.';
+      state.msg = '未过线，壶移除';
       if (state.active.team === 0 && !demo) triggerRewardFx('red');
     } else if (state.active && state.active.team === 0 && !state.active.out && !demo
       && dist(state.active.x, state.active.y, HOUSE.x, HOUSE.y) <= HOUSE.r[3] + STONE_R) {
       triggerRewardFx('gold', 1.8);
-      state.msg = '🎯 ON THE BUTTON! Perfect centre stone!';
+      state.msg = '🎯 正中中心！';
     }
     state.active = null;
     state.sweepOn = false;
@@ -356,7 +447,13 @@ export function createWorld(random, { demo = false, difficulty = 'medium' } = {}
     state.stamina = clamp(state.stamina + dt * 5, 0, 100);
     if (state.phase === 'sliding' && state.active && state.active.team === 0 && !demo) {
       if (controls.sweep) sweepPulse();
-      state.sweepOn = state.time < state.sweepUntil;
+      // Hold-to-sweep: continuous effect, drains stamina, stops when empty.
+      let held = false;
+      if (controls.sweepHeld && state.stamina > 0) {
+        state.stamina = clamp(state.stamina - dt * 14, 0, 100);
+        held = state.stamina > 0;
+      }
+      state.sweepOn = held || state.time < state.sweepUntil;
     }
     if (state.phase === 'aiAim') {
       state.aiTimer += dt;
@@ -426,7 +523,8 @@ export function createWorld(random, { demo = false, difficulty = 'medium' } = {}
 
   if (demo) startMatch();
   return {
-    state, startMatch, newMatch: startMatch, nextEnd, throwStone, planAI,
+    state, startMatch, newMatch: startMatch, startPractice, clearPractice,
+    exitToMenu, nextEnd, throwStone, planAI, scoreEnd, spawnIce,
     step, stepPhysics, predictedPath, sweepPulse,
   };
 }
