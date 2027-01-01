@@ -51,7 +51,7 @@ export function createInput(canvas, renderer, world, { onThrow, onSweep, onAnyGe
         onThrow(state.aimAngle, state.power, state.spin);
         return;
       }
-      state.msg = '拉远一点再松开';
+      state.msg = 'Pull back a bit more, then release';
     }
     state.dragValid = false;
   }

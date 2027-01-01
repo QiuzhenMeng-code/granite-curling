@@ -1,6 +1,6 @@
-# Aurora Curling｜极光冰壶
+# Aurora Curling
 
-**在北极冰面上，让极光决定你的路线。**
+**On Arctic ice, let the aurora decide your line。**
 
 A mobile-first, top-down curling game on an arctic night lake: deep-blue
 night sky, snow-mountain silhouettes, flowing green-and-purple aurora, and
@@ -11,7 +11,7 @@ Built on the official make.fun game starter layout (LICENSE, `main.ts`,
 `serve.ts`, `vendor/`, `shots.json`); all game code is original and loads
 offline with no CDN or external resources.
 
-## The aurora mechanism 极光机制
+## The aurora mechanism
 
 - The green/purple band travels **left → right at a constant speed** and
   wraps around. Its position is always visible, with a dashed outline
@@ -26,14 +26,14 @@ offline with no CDN or external resources.
   stone will be there (aurora points glow), so you can wait for the band,
   ride it, or route around it.
 
-## How to play 玩法
+## How to play
 
 - **Drag back & release** (slingshot): touch anywhere, pull back, let go.
   Drag direction sets the throw direction, drag distance sets power. A
   faint predicted line and ghost stone show the route while you drag;
   aiming is smoothed so it stays slow and steady.
-- **⟲ 逆时针 / ⟳ 顺时针 buttons** (bottom-left thumb zone) choose rotation.
-- **Sweep 扫冰** (big bottom-right button): tap repeatedly for pulses, or
+- **⟲ CCW / ⟳ CW buttons** (bottom-left thumb zone) choose rotation.
+- **Sweep** (big bottom-right button): tap repeatedly for pulses, or
   hold for continuous sweeping. Both lower deceleration and straighten the
   line, draining stamina (bottom bar, slowly recovering; hold stops when
   empty). Keyboard S works the same way.
@@ -46,17 +46,17 @@ offline with no CDN or external resources.
   until someone leads. A stone stopping short of the hog line without
   touching anything is removed; stones past the back line are out.
 - **Aurora warning**: when your stone enters the aurora core, a banner
-  pops up — ⚠️极光核心！冰壶弯曲反转 — once per entry.
-- **Reward feedback**: stop on the button for a gold halo and 🎯 正中中心；
+  pops up — ⚠️ AURORA CORE! Curl reversed — once per entry.
+- **Reward feedback**: stop on the button for a gold halo and 🎯 ON THE BUTTON;
   get knocked out for a red halo; win for a giant 🏆 VICTORY. Scoring
   stones get gold rings at the end of each end.
-- **Practice mode 练习模式**: no AI, unlimited stones, clear-the-ice and
+- **Practice mode**: no AI, unlimited stones, clear-the-ice and
   back-to-menu buttons — for rehearsing aurora prediction.
 - First match shows a 3-step guide (remembered in localStorage; safe if
   storage is unavailable).
-- **Difficulty** on the start screen: Easy 简单 (aims at the centre, big
-  errors), Medium 中等 (considers collisions and compensates for the
-  aurora), Hard 困难 (tries to knock your stones out, more accurate).
+- **Difficulty** on the start screen: Easy (aims at the centre, big
+  errors), Medium (considers collisions and compensates for the
+  aurora), Hard (tries to knock your stones out, more accurate).
   Default Medium; the AI is tuned to be beatable.
 - **Sound**: fully synthesized with WebAudio — low sliding throw, soft
   stone clack, sweeping shush, rising score chime, short victory melody.

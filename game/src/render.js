@@ -161,7 +161,7 @@ export function createRenderer(canvas) {
     ctx.beginPath(); ctx.moveTo(BACK_X, ICE.y + 6); ctx.lineTo(BACK_X, ICE.y + ICE.h - 6); ctx.stroke();
     ctx.fillStyle = '#16324E'; rr(HACK.x - 26, HACK.y - 30, 10, 60, 4); ctx.fill();
     ctx.fillStyle = COLORS.player; rr(HACK.x - 26, HACK.y - 30, 3, 60, 2); ctx.fill();
-    text('营垒', HOUSE.x, ICE.y + 24, 13, 'rgba(220,245,255,.85)', 'center', 700);
+    text('THE HOUSE', HOUSE.x, ICE.y + 24, 13, 'rgba(220,245,255,.85)', 'center', 700);
 
     drawAuroraBand(state);
     ctx.restore();
@@ -191,7 +191,7 @@ export function createRenderer(canvas) {
       bandPath(future, 72);
       ctx.stroke();
       ctx.restore();
-      text('极光 →', future, ICE.y + 18, 13, 'rgba(190,170,255,.85)', 'center', 700);
+      text('AURORA →', future, ICE.y + 18, 13, 'rgba(190,170,255,.85)', 'center', 700);
     }
     if (center < ICE.x - 260 || center > ICE.x + ICE.w + 260) return;
     const grad = ctx.createLinearGradient(center - 185, 0, center + 185, 0);
@@ -214,7 +214,7 @@ export function createRenderer(canvas) {
     bandPath(center, 72);
     ctx.fill();
     ctx.restore();
-    text('✦ 极光带 · 核心反转 ✦',
+    text('✦ AURORA BAND · CORE REVERSES CURL ✦',
       clamp(center, ICE.x + 190, ICE.x + ICE.w - 190), ICE.y + ICE.h - 16,
       12, 'rgba(200,255,230,.9)', 'center', 700);
   }
@@ -301,7 +301,7 @@ export function createRenderer(canvas) {
     ctx.fillStyle = 'rgba(4,16,32,.88)'; rr(18, 10, 1244, 64, 12); ctx.fill();
     ctx.strokeStyle = 'rgba(140,220,255,.22)'; ctx.stroke();
     text('✦ Aurora Curling', 36, 32, 20, '#FFFFFF', 'left', 800);
-    text('极光冰壶', 36, 56, 12, '#9FD8F2', 'left', 600);
+    text('ARCTIC ICE', 36, 56, 12, '#9FD8F2', 'left', 600);
     for (let t = 0; t < 2; t += 1) {
       const x = 452 + t * 196;
       ctx.fillStyle = 'rgba(255,255,255,.07)'; rr(x, 18, 180, 48, 10); ctx.fill();
@@ -309,10 +309,10 @@ export function createRenderer(canvas) {
       text(TEAMS[t].name + (state.hammer === t ? ' 🔨' : ''), x + 14, 42, 16, TEAMS[t].color, 'left', 800);
       text(String(state.score[t]), x + 162, 42, 30, '#fff', 'right', 800);
     }
-    text(state.mode === 'practice' ? '练习模式'
-      : state.end > ENDS ? '加赛局' : `第 ${state.end}/${ENDS} 局`,
+    text(state.mode === 'practice' ? 'PRACTICE'
+      : state.end > ENDS ? 'EXTRA END' : `END ${state.end}/${ENDS}`,
     866, 30, 15, '#B8FFD9', 'left', 800);
-    text(state.mode === 'practice' ? '无限投壶' : DIFFICULTIES[state.difficulty].label,
+    text(state.mode === 'practice' ? 'Unlimited stones' : DIFFICULTIES[state.difficulty].label,
       866, 54, 12, '#9FD8F2', 'left', 600);
     for (let i = 0; i < STONES_PER_END * 2; i += 1) {
       const t = i % 2, idx = (i / 2) | 0, x = 1010 + idx * 30 + (t ? 14 : 0);
@@ -330,20 +330,20 @@ export function createRenderer(canvas) {
     ctx.strokeStyle = 'rgba(140,220,255,.22)'; ctx.stroke();
     text(state.msg, 36, 638, 16, '#EAF6FF', 'left', 600);
     const mx = 36, mw = 300;
-    text('力度', mx, 664, 12, '#9FD8F2', 'left', 700);
+    text('POWER', mx, 664, 12, '#9FD8F2', 'left', 700);
     ctx.fillStyle = 'rgba(255,255,255,.14)'; rr(mx + 86, 656, mw, 15, 8); ctx.fill();
     const pg = ctx.createLinearGradient(mx + 86, 0, mx + 86 + mw, 0);
     pg.addColorStop(0, COLORS.player); pg.addColorStop(0.55, '#FFD34D'); pg.addColorStop(1, '#FF5B6A');
     ctx.fillStyle = pg;
     rr(mx + 86, 656, mw * clamp(state.power, 0, 100) / 100, 15, 8); ctx.fill();
     text(`${Math.round(state.power)}%`, mx + 86 + mw + 10, 664, 14, '#fff', 'left', 700);
-    text('体力', mx, 692, 12, '#9FD8F2', 'left', 700);
+    text('STAMINA', mx, 692, 12, '#9FD8F2', 'left', 700);
     ctx.fillStyle = 'rgba(255,255,255,.14)'; rr(mx + 86, 684, mw, 12, 6); ctx.fill();
     ctx.fillStyle = state.stamina < 16 ? '#FF5B6A' : '#3DFF9E';
     rr(mx + 86, 684, mw * clamp(state.stamina, 0, 100) / 100, 12, 6); ctx.fill();
-    text(state.spin < 0 ? '⟲ 逆时针 ↖' : '⟳ 顺时针 ↙', 520, 664, 14, '#B8FFD9', 'left', 700);
+    text(state.spin < 0 ? '⟲ CCW ↖' : '⟳ CW ↙', 520, 664, 14, '#B8FFD9', 'left', 700);
     if (state.phase === 'sliding' && state.sweepOn) {
-      text('🧹 扫冰中', 520, 692, 14, '#7FD4FF', 'left', 800);
+      text('🧹 SWEEPING', 520, 692, 14, '#7FD4FF', 'left', 800);
     }
   }
 
@@ -393,9 +393,9 @@ export function createRenderer(canvas) {
     ctx.globalAlpha = 1;
     ctx.shadowBlur = 0;
     if (fx.type === 'gold') {
-      text('🎯 正中中心！', 640, 132, 34, '#FFD34D', 'center', 900);
+      text('🎯 ON THE BUTTON!', 640, 132, 34, '#FFD34D', 'center', 900);
     } else if (fx.type === 'red') {
-      text('💥 被弹出！', 640, 132, 34, '#FF5B6A', 'center', 900);
+      text('💥 KNOCKED OUT!', 640, 132, 34, '#FF5B6A', 'center', 900);
     } else if (fx.type === 'victory') {
       const scale = 0.82 + Math.min(1, progress * 3) * 0.18;
       ctx.translate(640, 330);
@@ -404,7 +404,7 @@ export function createRenderer(canvas) {
       ctx.shadowBlur = 42;
       text('🏆 VICTORY!', 0, 0, 96, '#FFD34D', 'center', 900);
       ctx.shadowBlur = 0;
-      text('极光之下，你赢了', 0, 78, 26, '#FFFFFF', 'center', 800);
+      text('You win under the aurora', 0, 78, 26, '#FFFFFF', 'center', 800);
     }
     ctx.restore();
   }
@@ -422,7 +422,7 @@ export function createRenderer(canvas) {
     ctx.shadowColor = '#3DFF9E'; ctx.shadowBlur = 22;
     ctx.stroke();
     ctx.shadowBlur = 0;
-    text('⚠️极光核心！冰壶弯曲反转', 640, 124, 30, '#EFFFF9', 'center', 900);
+    text('⚠️ AURORA CORE! Curl reversed', 640, 124, 30, '#EFFFF9', 'center', 900);
     ctx.restore();
   }
 
@@ -492,7 +492,7 @@ export function createRenderer(canvas) {
         ctx.save();
         ctx.strokeStyle = '#FFD34D'; ctx.lineWidth = 3; ctx.setLineDash([5, 5]);
         ctx.beginPath(); ctx.arc(s.x, s.y, STONE_R + 7, 0, 6.29); ctx.stroke();
-        text('最近', s.x, s.y - STONE_R - 16, 11, '#FFE9A8', 'center', 800);
+        text('SHOT', s.x, s.y - STONE_R - 16, 11, '#FFE9A8', 'center', 800);
         ctx.restore();
       }
     }

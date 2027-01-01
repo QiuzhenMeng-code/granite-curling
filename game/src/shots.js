@@ -47,7 +47,7 @@ export function stageShot(name, world) {
     state.sweepOn = true;
     state.power = 38;
     state.spin = 1;
-    state.msg = '已投出 · 连点或长按扫冰';
+    state.msg = 'Stone away · tap or hold to sweep';
     placeAurora(state, 760); // band covering the sliding stone
     state.trail = [];
     for (let i = 0; i < 26; i += 1) {
@@ -74,12 +74,12 @@ export function stageShot(name, world) {
       stone(1, HOUSE.x + 18, HOUSE.y - 104, 1.1),
     ];
     state.phase = 'endScore';
-    state.banner = '你得 2 分';
-    state.bannerSub = '比分 你 4 : 1 AI';
+    state.banner = 'You score 2';
+    state.bannerSub = 'Score YOU 4 : 1 AI';
     state.score = [4, 1];
     state.endScores = [[2, 0], [2, 0]];
     state.lastScore = { team: 0, points: 2 };
-    state.msg = '下一局 ▶';
+    state.msg = 'Next end ▶';
     placeAurora(state, 620);
     return;
   }
@@ -100,6 +100,6 @@ export function stageShot(name, world) {
   state.dragDx = -118;
   state.dragDy = 26;
   state.dragValid = true;
-  state.msg = '向后拉，松开投掷 · 看极光带 →';
+  state.msg = 'Pull back, release to throw · watch the aurora →';
   placeAurora(state, 820); // band between hack and house, preview bends in it
 }

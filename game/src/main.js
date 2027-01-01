@@ -101,8 +101,8 @@ const sfx = {
 
 function announce() {
   statusEl.textContent = state.mode === 'practice'
-    ? `${state.msg} 练习模式。`
-    : `${state.msg} 第 ${state.end} 局。比分 你 ${state.score[0]}，AI ${state.score[1]}。`;
+    ? `${state.msg} Practice mode.`
+    : `${state.msg} End ${state.end}. Score YOU ${state.score[0]}, AI ${state.score[1]}.`;
 }
 
 function runShot(name) {
@@ -131,9 +131,9 @@ function runGame() {
   const guideNextBtn = document.getElementById('btnGuideNext');
   const GUIDE_KEY = 'aurora-curling-guide-seen';
   const GUIDE_STEPS = [
-    '① 向后拉，松开投掷。拉得越远，力度越大；虚线是预测路线。',
-    '② 极光带会扫过冰面，改变弯曲；进入核心，弯曲反转。看虚线框预判它的位置。',
-    '③ 冰壶移动时连点或长按扫冰，跑得更远、更直；注意体力。',
+    '① Pull back and release to throw. The farther you pull, the more power; the dashed line is your predicted route.',
+    '② The aurora band sweeps the ice and changes your curl; in its core, curl reverses. Use the dashed outline to predict its position.',
+    '③ While your stone slides, tap or hold to sweep — it runs farther and straighter. Watch your stamina.',
   ];
   let guideStep = -1; // -1 = guide closed
   const guideSeen = () => {
@@ -146,7 +146,7 @@ function runGame() {
     guideStep = i;
     guideStepEl.textContent = GUIDE_STEPS[i];
     guideDotsEl.textContent = GUIDE_STEPS.map((_, j) => (j === i ? '●' : '○')).join('');
-    guideNextBtn.textContent = i === GUIDE_STEPS.length - 1 ? '开始投壶' : '下一步';
+    guideNextBtn.textContent = i === GUIDE_STEPS.length - 1 ? 'Start throwing' : 'Next';
     guideEl.classList.remove('hidden');
   }
   function closeGuide() {
@@ -216,7 +216,7 @@ function runGame() {
   muteBtn.addEventListener('click', () => {
     muted = !muted;
     muteBtn.textContent = muted ? '🔇' : '🔊';
-    muteBtn.title = muted ? '取消静音' : '静音';
+    muteBtn.title = muted ? 'Unmute' : 'Mute';
   });
   restartBtn.addEventListener('click', () => {
     unlockAudio();
@@ -248,10 +248,10 @@ function runGame() {
     if (state.phase === lastPhase) return;
     lastPhase = state.phase;
     if (state.phase === 'endScore') {
-      actionBtn.textContent = state.extraEnd && state.end >= 3 ? '加赛局 ▶' : '下一局 ▶';
+      actionBtn.textContent = state.extraEnd && state.end >= 3 ? 'Extra end ▶' : 'Next end ▶';
       actionBtn.classList.remove('hidden');
     } else if (state.phase === 'gameOver') {
-      actionBtn.textContent = '再来一局 ▶';
+      actionBtn.textContent = 'Play again ▶';
       actionBtn.classList.remove('hidden');
     } else {
       actionBtn.classList.add('hidden');

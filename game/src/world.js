@@ -110,7 +110,7 @@ export function createWorld(random, { demo = false, difficulty = 'medium' } = {}
     phase: 'menu', // menu | aim | aiAim | sliding | pause | endScore | gameOver
     mode: 'match', // match | practice
     extraEnd: false, // true while a tied match is in extra-end territory
-    auroraWarnUntil: 0, // ⚠️极光核心 warning banner visible until this time
+    auroraWarnUntil: 0, // AURORA CORE warning banner visible until this time
     end: 1, thrown: [0, 0], score: [0, 0], endScores: [],
     turn: 0, hammer: 1,
     difficulty: DIFFICULTIES[difficulty] ? difficulty : 'medium',
@@ -198,8 +198,8 @@ export function createWorld(random, { demo = false, difficulty = 'medium' } = {}
     state.dragging = false;
     state.phase = 'sliding';
     state.msg = team === 0 && !demo
-      ? '已投出 · 连点或长按扫冰'
-      : 'AI 投壶…';
+      ? 'Stone away · tap or hold to sweep'
+      : 'AI delivers…';
     return EVENT_THROW;
   }
 
@@ -295,22 +295,22 @@ export function createWorld(random, { demo = false, difficulty = 'medium' } = {}
       // Extra end: keep playing ends until someone leads.
       state.extraEnd = true;
       state.phase = 'endScore';
-      state.banner = '平局 · 加赛局';
-      state.bannerSub = `比分 你 ${state.score[0]} : ${state.score[1]} AI · ${state.hammer === 0 ? '你后手 🔨' : 'AI 后手 🔨'}`;
-      state.msg = '加赛局 ▶';
+      state.banner = 'Tied · Extra end';
+      state.bannerSub = `Score YOU ${state.score[0]} : ${state.score[1]} AI · ${state.hammer === 0 ? 'You have the hammer 🔨' : 'AI has the hammer 🔨'}`;
+      state.msg = 'Extra end ▶';
       state.endTimer = demo ? 1.4 : Infinity;
     } else if (state.end >= ENDS) {
       state.phase = 'gameOver';
       state.banner = state.score[0] > state.score[1] ? 'Victory' : 'Defeat';
-      state.bannerSub = `最终比分 你 ${state.score[0]} : ${state.score[1]} AI`;
-      state.msg = '比赛结束';
+      state.bannerSub = `Final score YOU ${state.score[0]} : ${state.score[1]} AI`;
+      state.msg = 'Match over';
       if (state.score[0] > state.score[1] && !demo) triggerRewardFx('victory', 3.2);
     } else {
       state.phase = 'endScore';
-      state.banner = r.team === -1 ? '本局无人得分'
-        : r.team === 0 ? `你得 ${r.points} 分` : `AI 得 ${r.points} 分`;
-      state.bannerSub = `比分 你 ${state.score[0]} : ${state.score[1]} AI`;
-      state.msg = '下一局 ▶';
+      state.banner = r.team === -1 ? 'Blank end — no score'
+        : r.team === 0 ? `You score ${r.points}` : `AI scores ${r.points}`;
+      state.bannerSub = `Score YOU ${state.score[0]} : ${state.score[1]} AI`;
+      state.msg = 'Next end ▶';
       state.endTimer = demo ? 1.4 : Infinity;
     }
     return EVENT_END | (r.points > 0 ? EVENT_SCORE : 0);
@@ -328,7 +328,7 @@ export function createWorld(random, { demo = false, difficulty = 'medium' } = {}
       state.turn = 0;
       state.aimAngle = 0;
       state.power = 26;
-      state.msg = '练习 · 向后拉，松开投掷';
+      state.msg = 'Practice · pull back, release to throw';
       return 0;
     }
     if (state.thrown[0] >= STONES_PER_END && state.thrown[1] >= STONES_PER_END) return scoreEnd();
@@ -336,12 +336,12 @@ export function createWorld(random, { demo = false, difficulty = 'medium' } = {}
       state.phase = 'aiAim';
       state.aiTimer = 0;
       state.aiPlan = planAI(state.turn);
-      state.msg = 'AI 瞄准中…';
+      state.msg = 'AI is lining up…';
     } else {
       state.phase = 'aim';
       state.aimAngle = 0;
       state.power = 26;
-      state.msg = '向后拉，松开投掷 · 看极光带 →';
+      state.msg = 'Pull back, release to throw · watch the aurora →';
     }
     return 0;
   }
@@ -352,8 +352,8 @@ export function createWorld(random, { demo = false, difficulty = 'medium' } = {}
     state.thrown = [0, 0];
     state.turn = 1 - state.hammer; // non-hammer throws first
     state.aurora = { phase: random() }; // new path each end, shown in advance
-    state.banner = state.end > ENDS ? '加赛局' : `第 ${state.end} 局 / 共 ${ENDS} 局`;
-    state.bannerSub = state.hammer === 0 ? '你后手 🔨' : 'AI 后手 🔨';
+    state.banner = state.end > ENDS ? 'Extra end' : `End ${state.end} of ${ENDS}`;
+    state.bannerSub = state.hammer === 0 ? 'You have the hammer 🔨' : 'AI has the hammer 🔨';
     state.bannerUntil = state.time + 2.2;
     return beginTurn();
   }
@@ -388,8 +388,8 @@ export function createWorld(random, { demo = false, difficulty = 'medium' } = {}
     state.stamina = 100;
     state.rewardFx = null;
     state.aurora = { phase: random() };
-    state.banner = '练习模式';
-    state.bannerSub = '无限投壶 · 练极光预判';
+    state.banner = 'Practice mode';
+    state.bannerSub = 'Unlimited stones · learn to read the aurora';
     state.bannerUntil = state.time + 2.2;
     return beginTurn();
   }
@@ -426,12 +426,12 @@ export function createWorld(random, { demo = false, difficulty = 'medium' } = {}
     if (state.mode !== 'practice' && state.active && !state.active.out
       && state.active.x < HOG_X && !state.active.hitSomething) {
       state.active.out = true;
-      state.msg = '未过线，壶移除';
+      state.msg = 'Short of the hog line — stone removed';
       if (state.active.team === 0 && !demo) triggerRewardFx('red');
     } else if (state.active && state.active.team === 0 && !state.active.out && !demo
       && dist(state.active.x, state.active.y, HOUSE.x, HOUSE.y) <= HOUSE.r[3] + STONE_R) {
       triggerRewardFx('gold', 1.8);
-      state.msg = '🎯 正中中心！';
+      state.msg = '🎯 ON THE BUTTON!';
     }
     state.active = null;
     state.sweepOn = false;

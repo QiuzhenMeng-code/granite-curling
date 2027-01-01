@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
-<title>Aurora Curling｜极光冰壶</title>
+<title>Aurora Curling</title>
 <style>
   html, body { margin: 0; height: 100%; overflow: hidden; background: #071428; }
   #game { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; cursor: grab; }
@@ -95,65 +95,65 @@
 </style>
 </head>
 <body>
-<canvas id="game" aria-label="Aurora Curling 极光冰壶：拖拽冰壶向后拉，松开投掷；极光带扫过冰面时会改变弯曲方向"></canvas>
+<canvas id="game" aria-label="Aurora Curling: drag back and release to throw; the aurora band sweeping the ice changes your curl"></canvas>
 <p id="status" role="status" aria-live="polite"></p>
 
 <div id="controls-left" class="ui">
-  <button class="btn" id="btnSpinL" title="逆时针旋转 (Q)">⟲<small>逆时针</small></button>
-  <button class="btn selected" id="btnSpinR" title="顺时针旋转 (E)">⟳<small>顺时针</small></button>
-  <button class="btn hidden" id="btnClear" title="清空冰面">清场</button>
-  <button class="btn hidden" id="btnMenu" title="返回主菜单">菜单</button>
+  <button class="btn" id="btnSpinL" title="Counter-clockwise rotation (Q)">⟲<small>CCW</small></button>
+  <button class="btn selected" id="btnSpinR" title="Clockwise rotation (E)">⟳<small>CW</small></button>
+  <button class="btn hidden" id="btnClear" title="Clear the ice">Clear</button>
+  <button class="btn hidden" id="btnMenu" title="Back to main menu">Menu</button>
 </div>
 <div id="controls-right" class="ui">
-  <button class="btn" id="btnSweep" title="连点或长按扫冰 (S)">🧹 扫冰<small>连点 / 长按 · 耗体力</small></button>
+  <button class="btn" id="btnSweep" title="Tap or hold to sweep (S)">🧹 Sweep<small>Tap / hold · uses stamina</small></button>
 </div>
 <div id="controls-top" class="ui">
-  <button class="btn" id="btnMute" title="静音 (M)">🔊</button>
-  <button class="btn" id="btnRestart" title="重新开始 (R)">↻</button>
+  <button class="btn" id="btnMute" title="Mute (M)">🔊</button>
+  <button class="btn" id="btnRestart" title="Restart (R)">↻</button>
 </div>
-<button class="btn primary ui hidden" id="btnAction">下一局 ▶</button>
+<button class="btn primary ui hidden" id="btnAction">Next end ▶</button>
 
 <div id="guide" class="panel ui hidden">
   <div class="how-card">
     <div id="guideDots">●○○</div>
     <p id="guideStep"></p>
     <div class="guide-actions">
-      <button class="btn" id="btnGuideSkip">跳过</button>
-      <button class="btn primary" id="btnGuideNext">下一步</button>
+      <button class="btn" id="btnGuideSkip">Skip</button>
+      <button class="btn primary" id="btnGuideNext">Next</button>
     </div>
   </div>
 </div>
 
 <div id="menu" class="panel ui">
-  <h1>Aurora Curling｜极光冰壶</h1>
-  <p class="subtitle">在北极冰面上，让极光决定你的路线</p>
-  <p class="tagline">3 局 · 每局各 4 壶 · 极光带会改变弯曲，核心区反转</p>
-  <div class="diff-row" role="group" aria-label="难度">
-    <button class="btn" data-diff="easy">简单<small>只瞄中心</small></button>
-    <button class="btn selected" data-diff="medium">中等<small>会算极光</small></button>
-    <button class="btn" data-diff="hard">困难<small>会撞出你的壶</small></button>
+  <h1>Aurora Curling</h1>
+  <p class="subtitle">On Arctic ice, let the aurora decide your line</p>
+  <p class="tagline">3 ends · 4 stones each · the aurora bends your line, its core reverses it</p>
+  <div class="diff-row" role="group" aria-label="Difficulty">
+    <button class="btn" data-diff="easy">Easy<small>Aims at the centre</small></button>
+    <button class="btn selected" data-diff="medium">Medium<small>Reads the aurora</small></button>
+    <button class="btn" data-diff="hard">Hard<small>Knocks your stones out</small></button>
   </div>
   <div class="menu-actions">
-    <button class="btn primary" id="btnStart">▶ 开始</button>
-    <button class="btn" id="btnPractice">🎯 练习模式</button>
-    <button class="btn" id="btnHow">玩法说明</button>
+    <button class="btn primary" id="btnStart">▶ Start</button>
+    <button class="btn" id="btnPractice">🎯 Practice</button>
+    <button class="btn" id="btnHow">How to play</button>
   </div>
 </div>
 
 <div id="howto" class="panel ui hidden">
   <div class="how-card">
-    <h2>玩法</h2>
+    <h2>How to play</h2>
     <ul>
-      <li><b>拖拽投掷</b>：按住冰面任意位置向后拉（弹弓式），松开投掷。拖拽方向决定投掷方向，距离决定力度；淡淡的预览线会实时显示路线。</li>
-      <li><b>旋转</b>：⟲ 逆时针 / ⟳ 顺时针按钮选择弯曲方向。</li>
-      <li><b>扫冰</b>：冰壶移动时连点或长按扫冰按钮（或按住 S），降低减速、减少弯曲，消耗体力（会慢慢恢复，耗尽自动停）。</li>
-      <li><b>极光带</b>：绿色-紫色光带从左向右缓慢扫过冰面，虚线框是它约 2.5 秒后的位置。冰壶被极光覆盖时跑得更远、弯曲更大；进入<b>核心区弯曲方向会反转</b>。等它过去、利用它、或绕开它——预览线已经把极光算进去了。</li>
-      <li><b>规则</b>：3 局，每局双方各 4 壶交替投掷。壶的边缘碰到营垒外圈就算进营垒；离中心最近的一方得分，只统计比对方最近壶更近的壶。未得分方下一局后手（🔨），无人得分则后手不变。3 局平局进入加赛局，直到分出胜负。未过线且没碰到任何壶的壶会被移除。</li>
-      <li>你是<b>青蓝色</b>，AI 是<span class="ai"><b>橙红色</b></span>。打到中心有金色光晕，胜利有大大的 VICTORY。</li>
-      <li>键盘：方向键微调，Q/E 旋转，空格投掷，S 连点/长按扫冰，M 静音，R 重开。</li>
-      <li><b>练习模式</b>：无 AI、无限投壶，可清场，专练极光预判。</li>
+      <li><b>Drag to throw</b>: press anywhere on the ice, pull back like a slingshot, and release. Drag direction sets the throw direction, distance sets the power; a faint preview line shows your route live.</li>
+      <li><b>Rotation</b>: use the ⟲ CCW / ⟳ CW buttons to choose your curl direction.</li>
+      <li><b>Sweeping</b>: while your stone slides, tap repeatedly or hold the sweep button (or hold S) to reduce friction and curl. It uses stamina, which slowly refills; sweeping stops when stamina runs out.</li>
+      <li><b>The aurora band</b>: a green-violet band slowly sweeps the ice from left to right; the dashed outline shows where it will be in about 2.5 seconds. A stone under the aurora runs farther and curls more; in the <b>core, the curl direction reverses</b>. Wait for it, use it, or avoid it — the preview line already accounts for the aurora.</li>
+      <li><b>Rules</b>: 3 ends, 4 stones each per end, alternating throws. A stone counts as in the house if its edge touches the outer ring; the side closest to the centre scores, counting only stones closer than the opponent's best. The side that did not score gets the hammer (🔨) next end; a blank end keeps the hammer. A tie after 3 ends goes to extra ends until someone wins. A stone that stops short of the hog line without touching anything is removed.</li>
+      <li>You are <b>cyan</b>; the AI is <span class="ai"><b>orange-red</b></span>. Stop on the centre for a gold halo, and win for a giant VICTORY.</li>
+      <li>Keyboard: arrow keys to fine-tune, Q/E rotation, Space to throw, S tap/hold to sweep, M mute, R restart.</li>
+      <li><b>Practice mode</b>: no AI, unlimited stones, clear the ice any time — perfect for reading the aurora.</li>
     </ul>
-    <button class="btn primary" id="btnBack" style="width:100%">返回</button>
+    <button class="btn primary" id="btnBack" style="width:100%">Back</button>
   </div>
 </div>
 
