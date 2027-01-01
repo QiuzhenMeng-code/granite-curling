@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Granite &amp; Ice — Curling Cup</title>
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #0b1c2c; }
+  #game { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; cursor: crosshair; }
+  #status { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .btn {
+    position: fixed; bottom: 2.2%; padding: .55em 1.1em; border: 0; border-radius: 999px;
+    font: 600 15px/1 "Segoe UI", system-ui, sans-serif; color: #0b1c2c; background: #ffd34d;
+    cursor: pointer; box-shadow: 0 4px 14px rgba(0,0,0,.35); user-select: none; -webkit-user-select: none;
+  }
+  .btn:hover { filter: brightness(1.07); }
+  .btn:active { transform: translateY(1px); }
+  #btnThrow { right: 15.5%; }
+  #btnSweep { right: 6.2%; background: #7fd4ff; }
+  #btnRestart { right: 1.2%; background: rgba(255,255,255,.88); }
+</style>
+</head>
+<body>
+<canvas id="game" aria-label="Granite and Ice curling game: aim with the mouse, hold and release to throw, hold S to sweep"></canvas>
+<p id="status" role="status" aria-live="polite"></p>
+<button class="btn" id="btnThrow" title="Hold to charge, release to throw">🥌 Throw</button>
+<button class="btn" id="btnSweep" title="Hold while your stone slides">🧹 Sweep</button>
+<button class="btn" id="btnRestart" title="Restart match (R)">↻ Restart</button>
+<script type="module" src="./src/main.js"></script>
+</body>
+</html>
