@@ -1,31 +1,117 @@
 <!doctype html>
-<html lang="en">
+<html lang="zh-CN">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Granite &amp; Ice — Curling Cup</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>Aurora Curling｜极光冰壶</title>
 <style>
-  html, body { margin: 0; height: 100%; overflow: hidden; background: #0b1c2c; }
-  #game { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; cursor: crosshair; }
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #071428; }
+  #game { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; cursor: grab; }
+  #game:active { cursor: grabbing; }
   #status { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .hidden { display: none !important; }
+  body.no-ui .ui { display: none !important; }
+
   .btn {
-    position: fixed; bottom: 2.2%; padding: .55em 1.1em; border: 0; border-radius: 999px;
-    font: 600 15px/1 "Segoe UI", system-ui, sans-serif; color: #0b1c2c; background: #ffd34d;
-    cursor: pointer; box-shadow: 0 4px 14px rgba(0,0,0,.35); user-select: none; -webkit-user-select: none;
+    border: 1px solid rgba(140,220,255,.45); border-radius: 999px;
+    font: 600 15px/1.15 "Segoe UI", system-ui, "PingFang SC", "Microsoft YaHei", sans-serif;
+    color: #EAF6FF; background: rgba(11,42,74,.82);
+    cursor: pointer; box-shadow: 0 4px 14px rgba(0,0,0,.4);
+    user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent;
+    padding: .6em 1.05em; backdrop-filter: blur(4px);
   }
-  .btn:hover { filter: brightness(1.07); }
+  .btn:hover { filter: brightness(1.18); }
   .btn:active { transform: translateY(1px); }
-  #btnThrow { right: 15.5%; }
-  #btnSweep { right: 6.2%; background: #7fd4ff; }
-  #btnRestart { right: 1.2%; background: rgba(255,255,255,.88); }
+  .btn small { display: block; font-size: 11px; font-weight: 500; opacity: .8; }
+  .btn.selected { background: rgba(56,248,212,.28); border-color: #38F8D4; color: #EFFFF9; }
+  .btn.primary { background: linear-gradient(135deg, #1FA98A, #38F8D4); color: #04241C; border-color: transparent; font-weight: 800; }
+
+  #controls {
+    position: fixed; right: 12px; bottom: 12px; z-index: 5;
+    display: flex; gap: 8px; align-items: stretch;
+  }
+  #btnSweep { background: rgba(55,201,217,.30); border-color: #37C9D9; font-weight: 800; padding: .6em 1.3em; }
+  #btnMute, #btnRestart { padding: .6em .8em; }
+  #btnAction {
+    position: fixed; left: 50%; bottom: 15%; transform: translateX(-50%); z-index: 6;
+    font-size: 18px; padding: .75em 1.6em;
+  }
+  #btnAction:active { transform: translateX(-50%) translateY(1px); }
+
+  .panel {
+    position: fixed; inset: 0; z-index: 10;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    text-align: center; padding: 20px; box-sizing: border-box;
+    background: radial-gradient(ellipse at 50% 30%, rgba(124,92,255,.16), rgba(7,20,40,.55) 65%);
+    color: #EAF6FF;
+    font-family: "Segoe UI", system-ui, "PingFang SC", "Microsoft YaHei", sans-serif;
+  }
+  .panel h1 {
+    margin: 0; font-size: clamp(34px, 7vw, 64px); letter-spacing: .04em; font-weight: 900;
+    background: linear-gradient(90deg, #38F8D4, #B8FFD9 45%, #7C5CFF);
+    -webkit-background-clip: text; background-clip: text; color: transparent;
+    filter: drop-shadow(0 2px 14px rgba(56,248,212,.35));
+  }
+  .panel .subtitle { margin: 10px 0 4px; font-size: clamp(15px, 2.6vw, 20px); color: #CDEFFB; }
+  .panel .tagline { margin: 0 0 22px; font-size: 13px; color: #8FB8D4; }
+  .diff-row { display: flex; gap: 8px; margin-bottom: 18px; flex-wrap: wrap; justify-content: center; }
+  .menu-actions { display: flex; flex-direction: column; gap: 10px; width: min(300px, 82vw); }
+  .menu-actions .btn { font-size: 18px; padding: .8em 1em; }
+  .how-card {
+    max-width: 560px; max-height: 82vh; overflow-y: auto; text-align: left;
+    background: rgba(7,20,40,.82); border: 1px solid rgba(140,220,255,.35);
+    border-radius: 16px; padding: 20px 24px; line-height: 1.65; font-size: 15px;
+  }
+  .how-card h2 { margin: 0 0 10px; font-size: 22px; color: #B8FFD9; }
+  .how-card b { color: #38F8D4; }
+  .how-card .ai { color: #FF7A45; }
+  .how-card ul { margin: 6px 0 12px; padding-left: 20px; }
 </style>
 </head>
 <body>
-<canvas id="game" aria-label="Granite and Ice curling game: aim with the mouse, hold and release to throw, hold S to sweep"></canvas>
+<canvas id="game" aria-label="Aurora Curling 极光冰壶：拖拽冰壶向后拉，松开投掷；极光带扫过冰面时会改变弯曲方向"></canvas>
 <p id="status" role="status" aria-live="polite"></p>
-<button class="btn" id="btnThrow" title="Hold to charge, release to throw">🥌 Throw</button>
-<button class="btn" id="btnSweep" title="Hold while your stone slides">🧹 Sweep</button>
-<button class="btn" id="btnRestart" title="Restart match (R)">↻ Restart</button>
+
+<div id="controls" class="ui">
+  <button class="btn" id="btnSpinL" title="Counter-clockwise rotation 逆时针旋转 (Q)">⟲<small>CCW 逆时针</small></button>
+  <button class="btn selected" id="btnSpinR" title="Clockwise rotation 顺时针旋转 (E)">⟳<small>CW 顺时针</small></button>
+  <button class="btn" id="btnSweep" title="Tap repeatedly while your stone slides 冰壶移动时连续点击扫冰 (S)">🧹 Sweep<small>扫冰 · 耗体力</small></button>
+  <button class="btn" id="btnMute" title="Mute 静音 (M)">🔊</button>
+  <button class="btn" id="btnRestart" title="Restart match 重新开始 (R)">↻</button>
+</div>
+<button class="btn primary ui hidden" id="btnAction">Next end 下一局 ▶</button>
+
+<div id="menu" class="panel ui">
+  <h1>Aurora Curling｜极光冰壶</h1>
+  <p class="subtitle">在北极冰面上，让极光决定你的路线</p>
+  <p class="tagline">3 ends · 4 stones each · the aurora band bends — and in its core, reverses — your curl</p>
+  <div class="diff-row" role="group" aria-label="Difficulty 难度">
+    <button class="btn" data-diff="easy">Easy<small>简单 · 只瞄中心</small></button>
+    <button class="btn selected" data-diff="medium">Medium<small>中等 · 会算极光</small></button>
+    <button class="btn" data-diff="hard">Hard<small>困难 · 会撞出你的壶</small></button>
+  </div>
+  <div class="menu-actions">
+    <button class="btn primary" id="btnStart">▶ Start 开始</button>
+    <button class="btn" id="btnHow">How to play 玩法说明</button>
+  </div>
+</div>
+
+<div id="howto" class="panel ui hidden">
+  <div class="how-card">
+    <h2>How to play 玩法</h2>
+    <ul>
+      <li><b>拖拽投掷</b>：按住冰面任意位置向后拉（弹弓式），松开投掷。拖拽方向决定投掷方向，距离决定力度；淡淡的预览线会实时显示路线。</li>
+      <li><b>旋转</b>：⟲ 逆时针 / ⟳ 顺时针按钮选择弯曲方向。</li>
+      <li><b>扫冰</b>：冰壶移动时连续点击 Sweep，每次降低减速、减少弯曲，消耗少量体力（体力会慢慢恢复）。</li>
+      <li><b>极光带</b>：绿色-紫色光带从左向右缓慢扫过冰面，虚线框是它约 2.5 秒后的位置。冰壶被极光覆盖时跑得更远、弯曲更大；进入<b>核心区弯曲方向会反转</b>。等它过去、利用它、或绕开它——预览线已经把极光算进去了。</li>
+      <li><b>规则</b>：3 局（ends），每局双方各 4 壶交替投掷。营垒内离中心最近的一方得分，只统计比对方最近壶更近的壶。输掉一局的一方下一局后手（🔨）。未过 hog line 且没碰到任何壶的壶会被移除。</li>
+      <li>你是<b>青蓝色</b>，AI 是<span class="ai"><b>橙红色</b></span>。打到中心有金色光晕，胜利有大大的 VICTORY。</li>
+      <li>键盘：方向键微调瞄准/力度，Q/E 旋转，空格投掷，S 扫冰，M 静音，R 重开。</li>
+    </ul>
+    <button class="btn primary" id="btnBack" style="width:100%">Back 返回</button>
+  </div>
+</div>
+
 <script type="module" src="./src/main.js"></script>
 </body>
 </html>

@@ -1,32 +1,63 @@
-# Granite & Ice — Curling Cup
+# Aurora Curling｜极光冰壶
 
-A complete curling match in the browser: 3 ends, 4 stones per team per end,
-against an AI opponent that plays draws, guards and take-outs. Built on the
-official make.fun game starter layout (LICENSE, `main.ts`, `serve.ts`,
-`vendor/`, `shots.json`); all game code is original and loads offline with no
-CDN or external resources.
+**在北极冰面上，让极光决定你的路线。**
 
-## How to play
+A mobile-first, top-down curling game on an arctic night lake: deep-blue
+night sky, snow-mountain silhouettes, flowing green-and-purple aurora, and
+glowing stones — you are cyan `#38F8D4`, the AI is orange-red `#FF7A45`.
+Standard curling rules, plus one signature mechanism: an aurora band sweeps
+slowly across the ice, and while it covers your stone it changes the curl.
+Built on the official make.fun game starter layout (LICENSE, `main.ts`,
+`serve.ts`, `vendor/`, `shots.json`); all game code is original and loads
+offline with no CDN or external resources.
 
-- **Aim** with the mouse — the dotted line previews the stone's curling path
-  and the ghost stone marks where it should stop.
-- **Hold and release** (mouse, touch, Space, or the Throw button) to charge
-  and deliver. The power meter marks draw weight.
-- **Wheel / ↑ ↓** adjust power, **Q / E** set the curl (rotation) from
-  strong-up to strong-down.
-- **Sweep** while your stone slides — hold **S**, the mouse, or the Sweep
-  button. Sweeping lowers friction and straightens the line, so the stone
-  runs farther; the brush and its trail are drawn on the ice.
-- Stones collide with real momentum transfer: hit-and-stick, run-backs and
-  take-outs all work. A stone stopping short of the hog line without touching
-  anything is removed; stones past the back line are out.
-- Scoring is standard: only the team closest to the button scores, one point
-  per stone closer than the opponent's best. The loser of an end gets the
-  hammer (last stone) in the next; the 🔨 in the scoreboard shows who holds
-  it. **R** or Restart starts a new match.
+## The aurora mechanism 极光机制
+
+- The green/purple band travels **left → right at a constant speed** and
+  wraps around. Its position is always visible, with a dashed outline
+  showing where it will be in about 2.5 seconds. Each end gets a new random
+  phase, shown in advance — never a surprise.
+- A stone inside the band **runs a little freer** (less deceleration) and
+  **curls more strongly** at the band's edge.
+- In the band's bright **core, the curl direction gradually reverses**.
+  The effect is a deterministic function of position and time — observable
+  and predictable, not random drift. Stones lit by the aurora glow.
+- The drag preview line already simulates the aurora at the times your
+  stone will be there (aurora points glow), so you can wait for the band,
+  ride it, or route around it.
+
+## How to play 玩法
+
+- **Drag back & release** (slingshot): touch anywhere, pull back, let go.
+  Drag direction sets the throw direction, drag distance sets power. A
+  faint predicted line and ghost stone show the route while you drag;
+  aiming is smoothed so it stays slow and steady.
+- **⟲ CCW / ⟳ CW buttons** choose counter-clockwise / clockwise rotation.
+- **Sweep**: tap the Sweep button repeatedly while your stone slides. Each
+  tap is a short pulse that lowers deceleration and straightens the line,
+  costing a little stamina (shown in the bottom bar, slowly recovering).
+- **Rules**: 3 ends, 4 stones per team per end, alternating throws. Only
+  the team closest to the button scores, one point per stone closer than
+  the opponent's best. The loser of an end gets the hammer (🔨, last stone)
+  next end. A stone stopping short of the hog line without touching
+  anything is removed; stones past the back line are out. Real momentum
+  collisions make take-outs and guards work.
+- **Reward feedback**: stop on the button for a gold halo and
+  🎯 ON THE BUTTON; get knocked out for a red halo; win for a giant
+  🏆 VICTORY. Scoring stones get gold rings at the end of each end.
+- **Difficulty** on the start screen: Easy 简单 (aims at the centre, big
+  errors), Medium 中等 (considers collisions and compensates for the
+  aurora), Hard 困难 (tries to knock your stones out, more accurate).
+  Default Medium; the AI is tuned to be beatable.
+- **Sound**: fully synthesized with WebAudio — low sliding throw, soft
+  stone clack, sweeping shush, rising score chime, short victory melody.
+  🔊/🔇 mute button.
+- Keyboard: arrows fine-tune aim/power, Q/E rotation, Space throw,
+  S sweep, M mute, R restart.
 
 Extra modes: `?demo=1&seed=N` runs an AI-vs-AI match, `?test=1` runs the
-logic self-test, `?seed=N` fixes the AI's randomness.
+logic self-test, `?seed=N` fixes randomness,
+`?shot=match|sweep|end&seed=N` stages the screenshot scenes.
 
 ## Run locally
 
@@ -52,15 +83,15 @@ mkdir -p out && MAKEFUN_OUTPUT_DIR=out node main.ts
 │   └── makefun-game.ts   # vendored dossier builder from the starter
 ├── screenshots/          # 3 JPEG renders of this game (first is the cover)
 └── game/
-    ├── index.html        # page, buttons, module entry
+    ├── index.html        # page, menu, buttons, module entry
     └── src/
-        ├── config.js     # sheet geometry, match format, colours
+        ├── config.js     # geometry, palette, aurora + difficulty constants
         ├── random.js     # seeded RNG for repeatable demo/shot scenes
-        ├── world.js      # match rules, stone physics, AI opponent
-        ├── input.js      # pointer, touch and keyboard input
-        ├── render.js     # canvas drawing: sheet, house, stones, HUD
+        ├── world.js      # rules, physics, aurora mechanism, AI, drag map
+        ├── input.js      # drag-back pointer/touch + keyboard input
+        ├── render.js     # canvas: night lake, aurora, stones, HUD, FX
         ├── shots.js      # staged screenshot scenes (real match states)
-        └── main.js       # boot, game loop, sound, self-test
+        └── main.js       # boot, menu wiring, sound, self-test
 ```
 
 ## Status and remaining submission steps
@@ -71,11 +102,11 @@ owner's explicit go-ahead:
 1. **Screenshots**: `screenshots/` must hold 3 real renders of this game
    (1280×720, each ≤256 KiB) named as in `shots.json`
    (`1-match.jpg`, `2-sweep.jpg`, `3-end.jpg`). The staged scenes are ready
-   at `?shot=match&seed=1`, `?shot=sweep&seed=1`, `?shot=end&seed=1`;
-   capture them in a real browser. Until then `node main.ts` correctly
-   refuses to write a dossier.
-2. Create the public GitHub repository under the owner's account and push
-   this directory.
+   at `?shot=match&seed=1`, `?shot=sweep&seed=1`, `?shot=end&seed=1`
+   (drag-aim cover, sweeping under the aurora, scored end); capture them in
+   a real browser. Until then `node main.ts` correctly refuses to write a
+   dossier.
+2. Push this Aurora Curling rewrite to the public GitHub repository.
 3. Prepare the timestamped build transcript in the format the platform
    accepts.
 4. Sign in to make.fun, link the repository/wallet as required, run the

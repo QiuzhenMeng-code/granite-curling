@@ -1,38 +1,110 @@
-// Match rules, stone physics and the AI opponent. No DOM or drawing here:
-// the caller advances the world with step(dt, { sweep }) and renders state.
-import { BACK_X, ENDS, FRICTION, HACK, HOG_X, HOUSE, ICE, STONES_PER_END, STONE_R, TEAMS, clamp, dist } from './config.js';
+// Aurora Curling match rules, stone physics, aurora mechanism and AI.
+// No DOM or drawing here: the caller advances the world with
+// step(dt, { sweep }) and renders state.
+import {
+  AURORA_CORE, AURORA_EDGE, AURORA_SPAN, AURORA_SPEED, BACK_X, DIFFICULTIES,
+  ENDS, FRICTION, HACK, HOG_X, HOUSE, ICE, STONES_PER_END, STONE_R, TEAMS,
+  clamp, dist,
+} from './config.js';
 
 export const EVENT_THROW = 1;
 export const EVENT_HIT = 2;
 export const EVENT_END = 4;
+export const EVENT_SCORE = 8;
 
-export function computeScore(list) {
-  const live = list
-    .filter((s) => !s.out && dist(s.x, s.y, HOUSE.x, HOUSE.y) <= HOUSE.r[0] + STONE_R)
-    .map((s) => ({ team: s.team, d: dist(s.x, s.y, HOUSE.x, HOUSE.y) }))
-    .sort((a, b) => a.d - b.d);
-  if (!live.length) return { team: -1, points: 0 };
-  const t = live[0].team;
-  let points = 0;
-  for (const s of live) {
-    if (s.team === t) points += 1;
-    else break;
-  }
-  return { team: t, points };
+const smoothstep = (a, b, x) => {
+  const t = clamp((x - a) / (b - a), 0, 1);
+  return t * t * (3 - 2 * t);
+};
+
+// --- Aurora ---------------------------------------------------------------
+// The band centre is a pure function of time and the end's random phase:
+// it sweeps left -> right at a constant speed and wraps. Nothing is random
+// during play, so the player can watch it coming, wait for it, or use it.
+export function auroraCenterX(time, aurora) {
+  const travelled = time * AURORA_SPEED + (aurora ? aurora.phase * AURORA_SPAN : 0);
+  return -220 + (travelled % AURORA_SPAN);
 }
 
-export function createWorld(random, { demo = false } = {}) {
+// Intensity 0..1 of the aurora at ice position x and time t.
+// 1 inside the core, fading to 0 at the edge.
+export function auroraAt(x, time, aurora) {
+  const center = auroraCenterX(time, aurora);
+  const d = Math.abs(x - center);
+  let intensity = 0;
+  if (d <= AURORA_CORE) intensity = 1;
+  else if (d < AURORA_EDGE) {
+    const t = (d - AURORA_CORE) / (AURORA_EDGE - AURORA_CORE);
+    intensity = 0.5 + 0.5 * Math.cos(t * Math.PI);
+  }
+  return { intensity, core: intensity > 0.85, center };
+}
+
+// Lateral curl acceleration. Outside the aurora this is the normal curl.
+// Inside the band the curl grows stronger, and in the core it gradually
+// reverses sign — deterministic, observable, predictable.
+export function curlAccel(spin, speed, intensity, sweeping) {
+  const base = spin * 7.5 * (1.25 - speed / 620);
+  const stronger = 1 + 0.9 * intensity;
+  const signFactor = 1 - 2 * smoothstep(0.55, 0.85, intensity);
+  return base * stronger * signFactor * (sweeping ? 0.55 : 1);
+}
+
+// Friction under aurora light: the stone runs a little freer (slightly
+// faster / farther), and sweeping reduces deceleration further.
+export function frictionAt(intensity, sweeping) {
+  return FRICTION * (1 - 0.35 * intensity) * (sweeping ? 0.52 : 1);
+}
+
+// --- Drag (slingshot) mapping ---------------------------------------------
+// Pull back from where you touched: launch direction is opposite the drag,
+// drag distance is power. Pure function so it can be unit-tested.
+export const DRAG_MIN = 26;    // logical px before a release counts as a throw
+export const DRAG_MAX = 230;   // logical px for full power
+export function dragToShot(dx, dy) {
+  const distance = Math.hypot(dx, dy);
+  const angle = clamp(Math.atan2(-dy, -dx), -0.38, 0.38);
+  const power = clamp(((distance - 14) / (DRAG_MAX - 14)) * 100, 0, 100);
+  return { angle, power, distance, valid: distance >= DRAG_MIN };
+}
+
+export function scoringStones(list) {
+  const live = list
+    .filter((s) => !s.out && dist(s.x, s.y, HOUSE.x, HOUSE.y) <= HOUSE.r[0] + STONE_R)
+    .sort((a, b) => dist(a.x, a.y, HOUSE.x, HOUSE.y) - dist(b.x, b.y, HOUSE.x, HOUSE.y));
+  if (!live.length) return [];
+  const t = live[0].team;
+  const out = [];
+  for (const s of live) {
+    if (s.team === t) out.push(s);
+    else break;
+  }
+  return out;
+}
+
+export function computeScore(list) {
+  const stones = scoringStones(list);
+  if (!stones.length) return { team: -1, points: 0 };
+  return { team: stones[0].team, points: stones.length };
+}
+
+export function createWorld(random, { demo = false, difficulty = 'medium' } = {}) {
   const state = {
     stones: [], particles: [], trail: [],
-    phase: 'aim', // aim | aiAim | sliding | pause | endScore | gameOver
+    phase: 'menu', // menu | aim | aiAim | sliding | pause | endScore | gameOver
     end: 1, thrown: [0, 0], score: [0, 0], endScores: [],
     turn: 0, hammer: 1,
-    aimAngle: 0, power: 24, spin: 1, charging: false, chargeDir: 1,
+    difficulty: DIFFICULTIES[difficulty] ? difficulty : 'medium',
+    aimAngle: 0, power: 26, spin: 1,
+    dragging: false, dragDx: 0, dragDy: 0, dragValid: false,
     active: null, aiTimer: 0, aiPlan: null, aiSweepAt: -1, aiSweepUntil: -1,
     banner: '', bannerSub: '', bannerUntil: 0,
-    msg: '', sweepOn: false, sweepHeat: 0,
+    msg: '', sweepOn: false, sweepHeat: 0, sweepUntil: -1,
+    stamina: 100,
+    aurora: { phase: random() },
+    lastScore: { team: -1, points: 0 },
     time: 0, shake: 0, pauseTimer: 0, endTimer: 0, lastHit: 0,
-    rewardFx: null, // { type: 'gold' | 'red' | 'victory', started: number, duration: number }
+    rewardFx: null, // { type: 'gold' | 'red' | 'victory', started, duration }
   };
 
   const gauss = () => (random() + random() + random() - 1.5) / 1.5;
@@ -46,6 +118,7 @@ export function createWorld(random, { demo = false } = {}) {
   }
 
   function planAI(team) {
+    const cfg = DIFFICULTIES[demo ? 'medium' : state.difficulty];
     const foe = 1 - team;
     const inHouse = state.stones.filter((s) => !s.out && dist(s.x, s.y, HOUSE.x, HOUSE.y) < HOUSE.r[0] + STONE_R);
     const foeStones = inHouse.filter((s) => s.team === foe)
@@ -53,21 +126,36 @@ export function createWorld(random, { demo = false } = {}) {
     const myStones = inHouse.filter((s) => s.team === team);
     let tx = HOUSE.x, ty = HOUSE.y, kind = 'draw';
     const lastStone = state.thrown[team] === STONES_PER_END - 1;
-    if (foeStones.length && (!myStones.length || dist(foeStones[0].x, foeStones[0].y, HOUSE.x, HOUSE.y) < 70) && random() < 0.78) {
+    if (cfg.takeout > 0 && foeStones.length
+      && (!myStones.length || dist(foeStones[0].x, foeStones[0].y, HOUSE.x, HOUSE.y) < 80)
+      && random() < cfg.takeout) {
       tx = foeStones[0].x; ty = foeStones[0].y; kind = 'takeout';
-    } else if (myStones.length && state.score[team] >= state.score[foe] && random() < 0.4 && !lastStone) {
+    } else if (cfg.guard > 0 && myStones.length && state.score[team] >= state.score[foe]
+      && random() < cfg.guard && !lastStone) {
       tx = HOUSE.x - 215; ty = HOUSE.y + (random() < 0.5 ? -46 : 46); kind = 'guard';
     } else {
-      tx = HOUSE.x + (random() * 70 - 35); ty = HOUSE.y + (random() * 90 - 45); kind = 'draw';
+      const spread = state.difficulty === 'easy' && !demo ? 130 : 70;
+      tx = HOUSE.x + (random() * spread - spread / 2);
+      ty = HOUSE.y + (random() * spread * 1.3 - spread * 0.65);
+      kind = 'draw';
     }
     const d = dist(HACK.x, HACK.y, tx, ty);
     let speed = Math.sqrt(2 * FRICTION * d);
     if (kind === 'takeout') speed *= 1.28;
     if (kind === 'guard') speed *= 0.97;
     const spin = random() < 0.5 ? -1 : 1;
-    const drift = spin * 14 * (d / 900); // compensate expected curl
-    const angle = Math.atan2(ty - drift - HACK.y, tx - HACK.x) + gauss() * 0.0075;
-    const power = clamp((speed * (1 + gauss() * 0.035) - 235) / 4.35, 4, 100);
+    // Compensate expected curl; medium/hard also compensate the aurora that
+    // will cover the house when the stone arrives (~3.5 s from now).
+    let drift = spin * 14 * (d / 900);
+    if (cfg.auroraComp > 0) {
+      const aur = auroraAt(tx, state.time + 3.5, state.aurora);
+      const signFactor = 1 - 2 * smoothstep(0.55, 0.85, aur.intensity);
+      drift *= (1 + 0.9 * aur.intensity) * signFactor * cfg.auroraComp
+        + (1 - cfg.auroraComp);
+      speed *= 1 - 0.10 * aur.intensity * cfg.auroraComp;
+    }
+    const angle = Math.atan2(ty - drift - HACK.y, tx - HACK.x) + gauss() * cfg.angleErr;
+    const power = clamp((speed * (1 + gauss() * cfg.powerErr) - 235) / 4.35, 4, 100);
     return { angle, power, spin, kind };
   }
 
@@ -76,15 +164,29 @@ export function createWorld(random, { demo = false } = {}) {
     const s = {
       team, x: HACK.x, y: HACK.y,
       vx: Math.cos(angle) * speed, vy: Math.sin(angle) * speed,
-      spin, rot: random() * 6.28, out: false, hitSomething: false,
+      spin, rot: random() * 6.28, out: false, hitSomething: false, inAurora: 0,
     };
     state.stones.push(s);
     state.thrown[team] += 1;
     state.active = s;
     state.trail = [];
+    state.dragging = false;
     state.phase = 'sliding';
-    state.msg = team === 0 && !demo ? 'Stone away! Hold S / mouse to sweep.' : `${TEAMS[team].name} delivers…`;
+    state.msg = team === 0 && !demo
+      ? 'Stone away! Tap Sweep 扫冰 to run farther.'
+      : `${TEAMS[team].name} delivers…`;
     return EVENT_THROW;
+  }
+
+  // One tap of the sweep button: a short burst that lowers deceleration and
+  // straightens the line, at a small stamina cost. Returns true if applied.
+  function sweepPulse() {
+    if (demo || state.phase !== 'sliding' || !state.active || state.active.team !== 0) return false;
+    if (state.stamina < 8) return false;
+    state.stamina -= 8;
+    state.sweepUntil = state.time + 0.55;
+    state.sweepOn = true;
+    return true;
   }
 
   function stepPhysics(dt) {
@@ -96,9 +198,10 @@ export function createWorld(random, { demo = false } = {}) {
       if (sp <= 0.01) continue;
       anyMoving = true;
       const sweeping = state.sweepOn && s === state.active;
-      const fric = FRICTION * (sweeping ? 0.52 : 1);
-      // Curl: lateral acceleration that grows as the stone slows.
-      const curlA = s.spin * 7.5 * (1.25 - sp / 620) * (sweeping ? 0.55 : 1);
+      const aur = auroraAt(s.x, state.time, state.aurora);
+      s.inAurora = aur.intensity;
+      const fric = frictionAt(aur.intensity, sweeping);
+      const curlA = curlAccel(s.spin, sp, aur.intensity, sweeping);
       const px = -s.vy / sp, py = s.vx / sp;
       s.vx += px * curlA * dt;
       s.vy += py * curlA * dt;
@@ -151,36 +254,35 @@ export function createWorld(random, { demo = false } = {}) {
 
   function scoreEnd() {
     const r = computeScore(state.stones);
+    state.lastScore = r;
     state.endScores.push([r.team === 0 ? r.points : 0, r.team === 1 ? r.points : 0]);
     if (r.team >= 0) state.score[r.team] += r.points;
-    if (r.team === -1) {
-      state.banner = 'BLANK END';
-      state.bannerSub = 'No stones in the house — nobody scores.';
-    } else {
-      state.banner = `${TEAMS[r.team].name} SCORE${r.team === 0 ? '' : 'S'} ${r.points}`;
-      state.bannerSub = `End ${state.end} complete.  Match score — YOU ${state.score[0]} : ${state.score[1]} AI`;
-    }
     if (state.end >= ENDS) {
       state.phase = 'gameOver';
-      state.banner = state.score[0] > state.score[1] ? '🏆 VICTORY!'
-        : state.score[0] < state.score[1] ? 'AI WINS THE CUP' : '🤝 A DRAWN MATCH';
-      state.bannerSub = `Final score — YOU ${state.score[0]} : ${state.score[1]} AI · Press R or Restart to play again.`;
-      state.msg = 'Match over.';
+      state.banner = state.score[0] > state.score[1] ? 'Victory'
+        : state.score[0] < state.score[1] ? 'Defeat' : 'Draw';
+      state.bannerSub = `Final score 最终比分 — YOU ${state.score[0]} : ${state.score[1]} AI`;
+      state.msg = 'Match over. Play again?';
       if (state.score[0] > state.score[1] && !demo) triggerRewardFx('victory', 3.2);
     } else {
       state.phase = 'endScore';
-      state.hammer = r.team === -1 ? state.hammer : 1 - r.team; // loser of the end gets hammer
-      state.msg = `End complete — click or press Space for end ${state.end + 1}.`;
+      state.hammer = r.team === -1 ? state.hammer : 1 - r.team; // loser gets hammer
+      state.banner = r.team === -1 ? 'Blank end'
+        : r.team === 0 ? `You score ${r.points}` : `AI scores ${r.points}`;
+      state.bannerSub = `End ${state.end} complete · YOU ${state.score[0]} : ${state.score[1]} AI`;
+      state.msg = `End complete — Next end 进入第 ${state.end + 1} 局.`;
       state.endTimer = demo ? 1.4 : Infinity;
     }
-    return EVENT_END;
+    return EVENT_END | (r.points > 0 ? EVENT_SCORE : 0);
   }
 
   function beginTurn() {
     state.active = null;
     state.sweepOn = false;
     state.sweepHeat = 0;
+    state.sweepUntil = -1;
     state.aiSweepAt = -1;
+    state.dragging = false;
     if (state.thrown[0] >= STONES_PER_END && state.thrown[1] >= STONES_PER_END) return scoreEnd();
     if (demo || state.turn === 1) {
       state.phase = 'aiAim';
@@ -190,10 +292,8 @@ export function createWorld(random, { demo = false } = {}) {
     } else {
       state.phase = 'aim';
       state.aimAngle = 0;
-      state.power = 24;
-      state.spin = 1;
-      state.charging = false;
-      state.msg = 'Your stone — aim with the mouse, hold to charge, release to throw.';
+      state.power = 26;
+      state.msg = 'Drag back & release 向后拉，松开投掷 · watch the aurora 极光带 →';
     }
     return 0;
   }
@@ -203,18 +303,24 @@ export function createWorld(random, { demo = false } = {}) {
     state.trail = [];
     state.thrown = [0, 0];
     state.turn = 1 - state.hammer; // non-hammer throws first
+    state.aurora = { phase: random() }; // new path each end, shown in advance
     state.banner = `END ${state.end} OF ${ENDS}`;
-    state.bannerSub = state.hammer === 0 ? 'You have the hammer (last stone).' : 'AI has the hammer (last stone).';
-    state.bannerUntil = state.time + 2.4;
+    state.bannerSub = state.hammer === 0
+      ? 'You have the hammer 后手 (last stone).'
+      : 'AI has the hammer 后手 (last stone).';
+    state.bannerUntil = state.time + 2.2;
     return beginTurn();
   }
 
-  function newMatch() {
+  function startMatch(difficulty) {
+    if (difficulty && DIFFICULTIES[difficulty]) state.difficulty = difficulty;
     state.particles = [];
     state.end = 1;
     state.score = [0, 0];
     state.endScores = [];
     state.hammer = 1;
+    state.stamina = 100;
+    state.rewardFx = null;
     return startEnd();
   }
 
@@ -246,19 +352,18 @@ export function createWorld(random, { demo = false } = {}) {
   function step(dt, controls = {}) {
     let events = 0;
     state.time += dt;
-    if (state.charging && state.phase === 'aim') {
-      state.power += state.chargeDir * dt * 30;
-      if (state.power >= 100) { state.power = 100; state.chargeDir = -1; }
-      if (state.power <= 2) { state.power = 2; state.chargeDir = 1; }
-    }
+    // Stamina slowly recovers; sweeping is paid for in pulses.
+    state.stamina = clamp(state.stamina + dt * 5, 0, 100);
     if (state.phase === 'sliding' && state.active && state.active.team === 0 && !demo) {
-      state.sweepOn = Boolean(controls.sweep);
+      if (controls.sweep) sweepPulse();
+      state.sweepOn = state.time < state.sweepUntil;
     }
     if (state.phase === 'aiAim') {
       state.aiTimer += dt;
       if (state.aiTimer > (demo ? 0.55 : 1.05)) {
         events |= throwStone(state.turn, state.aiPlan.angle, state.aiPlan.power, state.aiPlan.spin);
-        if (random() < 0.55) {
+        const cfg = DIFFICULTIES[demo ? 'medium' : state.difficulty];
+        if (random() < cfg.sweepChance) {
           state.aiSweepAt = state.time + 0.5;
           state.aiSweepUntil = state.time + 2.4;
         }
@@ -293,28 +398,35 @@ export function createWorld(random, { demo = false } = {}) {
     return events;
   }
 
-  // Ghost-stone simulation for the aim guide (no collisions).
+  // Ghost-stone simulation for the aim guide (no collisions). Includes the
+  // aurora effect at the times the stone would actually be there, so the
+  // preview line already bends the way the real stone will.
   function predictedPath() {
     let x = HACK.x, y = HACK.y;
     const speed = 235 + state.power * 4.35;
     let vx = Math.cos(state.aimAngle) * speed, vy = Math.sin(state.aimAngle) * speed;
     const pts = [];
     const dt = 1 / 30;
-    for (let i = 0; i < 150; i += 1) {
+    for (let i = 0; i < 180; i += 1) {
       const sp = Math.hypot(vx, vy);
       if (sp < 6) break;
-      const curlA = state.spin * 7.5 * (1.25 - sp / 620);
+      const aur = auroraAt(x, state.time + i * dt, state.aurora);
+      const curlA = curlAccel(state.spin, sp, aur.intensity, false);
       vx += (-vy / sp) * curlA * dt;
       vy += (vx / sp) * curlA * dt;
-      const nsp = Math.max(0, sp - FRICTION * dt), k = nsp / Math.hypot(vx, vy);
+      const nsp = Math.max(0, sp - frictionAt(aur.intensity, false) * dt);
+      const k = nsp / Math.hypot(vx, vy);
       vx *= k; vy *= k;
       x += vx * dt; y += vy * dt;
-      if (i % 4 === 0) pts.push({ x, y });
+      if (i % 4 === 0) pts.push({ x, y, aurora: aur.intensity });
       if (x > BACK_X) break;
     }
     return pts;
   }
 
-  newMatch();
-  return { state, newMatch, nextEnd, throwStone, planAI, step, stepPhysics, predictedPath };
+  if (demo) startMatch();
+  return {
+    state, startMatch, newMatch: startMatch, nextEnd, throwStone, planAI,
+    step, stepPhysics, predictedPath, sweepPulse,
+  };
 }

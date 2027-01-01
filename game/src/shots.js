@@ -1,12 +1,18 @@
 // Screenshot scenes behind ?shot=match|sweep|end&seed=N. Each scene is a real
-// match state rendered by the normal renderer: stones in play from both
-// teams, the house, end, hammer and score on screen. The match scene is the
-// cover (first by filename); sweep shows the brush and its trail mid-slide;
-// end shows a scored end. Deterministic for a given seed.
-import { HOUSE } from './config.js';
+// Aurora Curling match state rendered by the normal renderer: aurora band on
+// the ice, stones from both teams, the house, end, hammer and score. The
+// match scene is the cover: the player mid-drag with the predicted line
+// bending through the aurora. Deterministic for a given seed.
+import { AURORA_SPAN, AURORA_SPEED, HOUSE } from './config.js';
 
 function stone(team, x, y, rot = 0) {
-  return { team, x, y, vx: 0, vy: 0, spin: 1, rot, out: false, hitSomething: true };
+  return { team, x, y, vx: 0, vy: 0, spin: 1, rot, out: false, hitSomething: true, inAurora: 0 };
+}
+
+// Choose the aurora phase so the band centre sits at targetX at state.time.
+function placeAurora(state, targetX) {
+  const travelled = (targetX + 220 - state.time * AURORA_SPEED) % AURORA_SPAN;
+  state.aurora = { phase: ((travelled + AURORA_SPAN) % AURORA_SPAN) / AURORA_SPAN };
 }
 
 function baseMatch(state) {
@@ -15,12 +21,15 @@ function baseMatch(state) {
   state.endScores = [[2, 0]];
   state.hammer = 0; // player throws last this end
   state.bannerUntil = -1;
+  state.banner = '';
   state.time = 30;
+  state.stamina = 76;
+  state.difficulty = 'medium';
 }
 
 export function stageShot(name, world) {
   const state = world.state;
-  world.newMatch();
+  world.startMatch('medium');
   baseMatch(state);
 
   if (name === 'sweep') {
@@ -30,15 +39,15 @@ export function stageShot(name, world) {
       stone(1, HOUSE.x - 18, HOUSE.y - 30, 0.6),
       stone(0, HOUSE.x + 44, HOUSE.y + 38, 2.1),
       stone(1, HOUSE.x - 150, HOUSE.y + 64, 1.2),
-      // The player's stone, mid-slide and being swept toward the house.
-      { team: 0, x: 700, y: 318, vx: 265, vy: 14, spin: 1, rot: 0.8, out: false, hitSomething: false },
+      { team: 0, x: 700, y: 318, vx: 265, vy: 14, spin: 1, rot: 0.8, out: false, hitSomething: false, inAurora: 0.8 },
     ];
     state.active = state.stones[3];
     state.phase = 'sliding';
     state.sweepOn = true;
     state.power = 38;
     state.spin = 1;
-    state.msg = 'Stone away! Hold S / mouse to sweep.';
+    state.msg = 'Stone away! Tap Sweep 扫冰 to run farther.';
+    placeAurora(state, 760); // band covering the sliding stone
     state.trail = [];
     for (let i = 0; i < 26; i += 1) {
       state.trail.push({ x: 700 - i * 13, y: 318 - i * 0.7 + Math.sin(i * 0.7) * 3, a: 0.5 - i * 0.014 });
@@ -64,15 +73,17 @@ export function stageShot(name, world) {
       stone(1, HOUSE.x + 18, HOUSE.y - 104, 1.1),
     ];
     state.phase = 'endScore';
-    state.banner = 'YOU SCORE 2';
-    state.bannerSub = 'End 2 complete.  Match score — YOU 4 : 1 AI';
+    state.banner = 'You score 2';
+    state.bannerSub = 'End 2 complete · YOU 4 : 1 AI';
     state.score = [4, 1];
     state.endScores = [[2, 0], [2, 0]];
-    state.msg = 'End complete — click or press Space for end 3.';
+    state.lastScore = { team: 0, points: 2 };
+    state.msg = 'End complete — Next end 进入第 3 局.';
+    placeAurora(state, 620);
     return;
   }
 
-  // match (cover): mid-end, player aiming with the guide visible.
+  // match (cover): mid-end, player dragging back with the aurora preview.
   state.thrown = [1, 2];
   state.turn = 0;
   state.stones = [
@@ -84,5 +95,10 @@ export function stageShot(name, world) {
   state.aimAngle = -0.012;
   state.power = 27;
   state.spin = 1;
-  state.msg = 'Your stone — aim with the mouse, hold to charge, release to throw.';
+  state.dragging = true;
+  state.dragDx = -118;
+  state.dragDy = 26;
+  state.dragValid = true;
+  state.msg = 'Drag back & release 向后拉，松开投掷 · watch the aurora 极光带 →';
+  placeAurora(state, 820); // band between hack and house, preview bends in it
 }

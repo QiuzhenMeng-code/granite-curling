@@ -1,67 +1,100 @@
-// Pointer, touch and keyboard input. It mutates only the aim fields of the
-// world state and reports presses through callbacks; rules stay in world.js.
-import { HACK, clamp } from './config.js';
+// Pointer (drag-back slingshot), touch and keyboard input. It mutates only
+// the aim fields of the world state and reports actions through callbacks;
+// rules stay in world.js. Aiming is smoothed so it feels slow and steady.
+import { clamp } from './config.js';
+import { dragToShot } from './world.js';
 
-export function createInput(canvas, renderer, world, { onPress, onRelease, onRestart }) {
+export function createInput(canvas, renderer, world, { onThrow, onSweep, onAnyGesture }) {
   const state = world.state;
   const keys = {};
-  let sweepHeld = false;
+  let dragStart = null;
+  let pointerId = null;
 
-  function aimAt(event) {
-    if (state.phase !== 'aim') return;
-    const p = renderer.toField(event);
-    const targetAngle = clamp(Math.atan2(p.y - HACK.y, Math.max(60, p.x - HACK.x)), -0.34, 0.34);
-    // Ease toward the pointer so aiming feels slower and steadier.
-    state.aimAngle += (targetAngle - state.aimAngle) * 0.18;
+  function applyDrag(p) {
+    const dx = p.x - dragStart.x;
+    const dy = p.y - dragStart.y;
+    const shot = dragToShot(dx, dy);
+    state.dragDx = dx;
+    state.dragDy = dy;
+    state.dragValid = shot.valid;
+    // Ease toward the drag target: slow, steady aiming, no jumping.
+    state.aimAngle += (shot.angle - state.aimAngle) * 0.35;
+    state.power += (shot.power - state.power) * 0.35;
   }
 
-  canvas.addEventListener('mousemove', aimAt);
-  canvas.addEventListener('wheel', (e) => {
-    if (state.phase === 'aim') {
-      state.power = clamp(state.power + (e.deltaY < 0 ? 2 : -2), 2, 100);
-      e.preventDefault();
+  canvas.addEventListener('pointerdown', (e) => {
+    if (onAnyGesture) onAnyGesture();
+    if (state.phase !== 'aim' || pointerId !== null) return;
+    pointerId = e.pointerId;
+    canvas.setPointerCapture(e.pointerId);
+    dragStart = renderer.toField(e);
+    state.dragging = true;
+    state.dragDx = 0; state.dragDy = 0; state.dragValid = false;
+    e.preventDefault();
+  });
+  canvas.addEventListener('pointermove', (e) => {
+    if (!state.dragging || e.pointerId !== pointerId || state.phase !== 'aim') return;
+    applyDrag(renderer.toField(e));
+    e.preventDefault();
+  });
+  function endDrag(e, cancelled) {
+    if (!state.dragging || e.pointerId !== pointerId) return;
+    pointerId = null;
+    state.dragging = false;
+    if (!cancelled && state.phase === 'aim') {
+      // Snap to the final drag values, then throw if the pull was enough.
+      const shot = dragToShot(state.dragDx, state.dragDy);
+      if (shot.valid) {
+        state.aimAngle = shot.angle;
+        state.power = shot.power;
+        onThrow(state.aimAngle, state.power, state.spin);
+        return;
+      }
+      state.msg = 'Pull back farther 拉远一点再松开投掷';
     }
-  }, { passive: false });
-  canvas.addEventListener('mousedown', onPress);
-  window.addEventListener('mouseup', onRelease);
-  canvas.addEventListener('touchstart', (e) => { aimAt(e.touches[0]); onPress(); e.preventDefault(); }, { passive: false });
-  canvas.addEventListener('touchmove', (e) => { aimAt(e.touches[0]); e.preventDefault(); }, { passive: false });
-  canvas.addEventListener('touchend', (e) => { onRelease(); e.preventDefault(); }, { passive: false });
+    state.dragValid = false;
+  }
+  canvas.addEventListener('pointerup', (e) => endDrag(e, false));
+  canvas.addEventListener('pointercancel', (e) => endDrag(e, true));
 
   window.addEventListener('keydown', (e) => {
+    if (onAnyGesture) onAnyGesture();
     if (e.repeat) return;
     keys[e.key.toLowerCase()] = true;
-    if (e.key === ' ') { e.preventDefault(); onPress(); }
-    if (e.key.toLowerCase() === 'q') state.spin = clamp(state.spin - 1, -2, 2);
-    if (e.key.toLowerCase() === 'e') state.spin = clamp(state.spin + 1, -2, 2);
-    if (e.key.toLowerCase() === 'r') onRestart();
-    if (e.key === 'ArrowLeft') state.aimAngle = clamp(state.aimAngle - 0.002, -0.34, 0.34);
-    if (e.key === 'ArrowRight') state.aimAngle = clamp(state.aimAngle + 0.002, -0.34, 0.34);
-    if (e.key === 'ArrowUp') state.power = clamp(state.power + 1.5, 2, 100);
-    if (e.key === 'ArrowDown') state.power = clamp(state.power - 1.5, 2, 100);
+    if (state.phase === 'aim') {
+      if (e.key === 'ArrowLeft') state.aimAngle = clamp(state.aimAngle - 0.004, -0.38, 0.38);
+      if (e.key === 'ArrowRight') state.aimAngle = clamp(state.aimAngle + 0.004, -0.38, 0.38);
+      if (e.key === 'ArrowUp') state.power = clamp(state.power + 2, 2, 100);
+      if (e.key === 'ArrowDown') state.power = clamp(state.power - 2, 2, 100);
+      if (e.key.toLowerCase() === 'q') state.spin = -1;
+      if (e.key.toLowerCase() === 'e') state.spin = 1;
+      if (e.key === ' ') {
+        e.preventDefault();
+        onThrow(state.aimAngle, state.power, state.spin);
+      }
+    }
+    if (e.key.toLowerCase() === 's') onSweep();
   });
-  window.addEventListener('keyup', (e) => {
-    keys[e.key.toLowerCase()] = false;
-    if (e.key === ' ') onRelease();
+  window.addEventListener('keyup', (e) => { keys[e.key.toLowerCase()] = false; });
+  window.addEventListener('blur', () => {
+    for (const k of Object.keys(keys)) keys[k] = false;
+    state.dragging = false;
+    pointerId = null;
   });
-  window.addEventListener('blur', () => { for (const k of Object.keys(keys)) keys[k] = false; sweepHeld = false; });
 
-  const btnThrow = document.getElementById('btnThrow');
+  const btnSpinL = document.getElementById('btnSpinL');
+  const btnSpinR = document.getElementById('btnSpinR');
   const btnSweep = document.getElementById('btnSweep');
-  const btnRestart = document.getElementById('btnRestart');
-  if (btnThrow) {
-    btnThrow.addEventListener('mousedown', onPress);
-    btnThrow.addEventListener('mouseup', onRelease);
-  }
+  if (btnSpinL) btnSpinL.addEventListener('click', () => { if (onAnyGesture) onAnyGesture(); state.spin = -1; });
+  if (btnSpinR) btnSpinR.addEventListener('click', () => { if (onAnyGesture) onAnyGesture(); state.spin = 1; });
   if (btnSweep) {
-    btnSweep.addEventListener('mousedown', () => { sweepHeld = true; });
-    btnSweep.addEventListener('mouseup', () => { sweepHeld = false; });
-    btnSweep.addEventListener('mouseleave', () => { sweepHeld = false; });
+    // Tap repeatedly while the stone slides; each tap is one sweep pulse.
+    btnSweep.addEventListener('pointerdown', (e) => {
+      e.preventDefault();
+      if (onAnyGesture) onAnyGesture();
+      onSweep();
+    });
   }
-  if (btnRestart) btnRestart.addEventListener('click', onRestart);
 
-  return {
-    get sweep() { return Boolean(keys.s) || sweepHeld; },
-    setSweepHeld(v) { sweepHeld = v; },
-  };
+  return { get sweepHeld() { return Boolean(keys.s); } };
 }
