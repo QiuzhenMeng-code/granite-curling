@@ -233,7 +233,7 @@ export function createWorld(random, { demo = false } = {}) {
     let events = 0;
     state.time += dt;
     if (state.charging && state.phase === 'aim') {
-      state.power += state.chargeDir * dt * 55;
+      state.power += state.chargeDir * dt * 30;
       if (state.power >= 100) { state.power = 100; state.chargeDir = -1; }
       if (state.power <= 2) { state.power = 2; state.chargeDir = 1; }
     }

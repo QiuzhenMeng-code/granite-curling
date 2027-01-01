@@ -10,7 +10,9 @@ export function createInput(canvas, renderer, world, { onPress, onRelease, onRes
   function aimAt(event) {
     if (state.phase !== 'aim') return;
     const p = renderer.toField(event);
-    state.aimAngle = clamp(Math.atan2(p.y - HACK.y, Math.max(60, p.x - HACK.x)), -0.34, 0.34);
+    const targetAngle = clamp(Math.atan2(p.y - HACK.y, Math.max(60, p.x - HACK.x)), -0.34, 0.34);
+    // Ease toward the pointer so aiming feels slower and steadier.
+    state.aimAngle += (targetAngle - state.aimAngle) * 0.18;
   }
 
   canvas.addEventListener('mousemove', aimAt);
@@ -33,8 +35,8 @@ export function createInput(canvas, renderer, world, { onPress, onRelease, onRes
     if (e.key.toLowerCase() === 'q') state.spin = clamp(state.spin - 1, -2, 2);
     if (e.key.toLowerCase() === 'e') state.spin = clamp(state.spin + 1, -2, 2);
     if (e.key.toLowerCase() === 'r') onRestart();
-    if (e.key === 'ArrowLeft') state.aimAngle = clamp(state.aimAngle - 0.004, -0.34, 0.34);
-    if (e.key === 'ArrowRight') state.aimAngle = clamp(state.aimAngle + 0.004, -0.34, 0.34);
+    if (e.key === 'ArrowLeft') state.aimAngle = clamp(state.aimAngle - 0.002, -0.34, 0.34);
+    if (e.key === 'ArrowRight') state.aimAngle = clamp(state.aimAngle + 0.002, -0.34, 0.34);
     if (e.key === 'ArrowUp') state.power = clamp(state.power + 1.5, 2, 100);
     if (e.key === 'ArrowDown') state.power = clamp(state.power - 1.5, 2, 100);
   });
