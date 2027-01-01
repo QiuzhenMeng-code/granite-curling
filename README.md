@@ -1,6 +1,10 @@
 # Aurora Curling
 
-**On Arctic ice, let the aurora decide your line。**
+[![make.fun](https://make.fun/badge/best-curling-game-20261228-2125.svg)](https://make.fun/bounty/best-curling-game-20261228-2125)
+[![rank](https://make.fun/badge/best-curling-game-20261228-2125/QiuzhenMeng-code/granite-curling/rank.svg)](https://make.fun/bounty/best-curling-game-20261228-2125)
+[![reward](https://make.fun/badge/best-curling-game-20261228-2125/QiuzhenMeng-code/granite-curling/reward.svg)](https://make.fun/bounty/best-curling-game-20261228-2125)
+
+**On Arctic ice, let the aurora decide your line.**
 
 A mobile-first, top-down curling game on an arctic night lake: deep-blue
 night sky, snow-mountain silhouettes, flowing green-and-purple aurora, and
