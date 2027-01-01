@@ -1,11 +1,12 @@
-// Granite & Ice — Curling Cup, a best-curling-game entry (Node 22, standard library only):
-// the game is this directory's game/ folder, plain static files a desktop browser loads offline
+// Aurora Curling, a best-curling-game entry (Node 22, standard library only):
+// the game is this directory's game/ folder, plain static files a browser loads offline
 // (game/index.html and its ES modules under game/src/, no library and no network request), and
 // this program hands it in. It copies game/ and screenshots/ from beside this file to /output
 // and writes /output/dossier.json, the summary the judge reads, with the vendored make.fun
-// library. The game is a complete 3-end curling match against an AI opponent: aim, weight,
-// curl and sweeping, stone collisions, hammer and end scoring. screenshots/ holds 3 JPEG
-// renders of the game itself (the first by name is the cover).
+// library. On Arctic ice under the aurora, a band of light sweeps the sheet and bends a stone's
+// curl, reversing it in the core: drag back and release to throw, choose CW/CCW rotation, tap
+// or hold to sweep on stamina, three difficulty levels, practice mode, extra end on a tie.
+// screenshots/ holds 3 JPEG captures of the game itself (the first by name is the cover).
 //
 // Serve it locally with `node serve.ts`, then open http://localhost:8080.
 // Outside the grader's container, MAKEFUN_OUTPUT_DIR stands in for /output:
